@@ -91,6 +91,7 @@ const CATS=[
  ['electric','Electricity bill','money','Note'],['water','Water bill','money','Note'],
  ['rent','House rent','money','Note'],['birds','Birds lost or added','birds'],['other','Other cost','money','What was it for?']];
 const cat=id=>CATS.find(c=>c[0]===id)||[id,id];
+const GROUPS=[1,2];
 const COSTS=['feed','med','supply','labour','salary','transport','electric','water','rent','other'];
 
 let db=null,dl=null,ready={m:false,a:false,c:false};
@@ -125,7 +126,7 @@ function select(id,label,opts,val){
 
 function formFor(c){
   const k=c[2];let h=field('date','Date','date',today());
-  if(k==='eggs') h+=`<div class="two"><div>${field('collected','Eggs collected (incl. broken)','number')}</div><div>${field('broken','Of which broken','number')}</div></div>`;
+  if(k==='eggs') h+=GROUPS.map(n=>`<h2>Chicken ${n}</h2><div class="two"><div>${field('c'+n,'Collected (incl. broken)','number')}</div><div>${field('b'+n,'Of which broken','number')}</div></div>`).join('');
   if(k==='sale') h+=`<div class="two"><div>${field('qty','Quantity','number')}</div><div>${select('per','Counted in',[['tray','Trays of '+cfg.tray],['egg','Single eggs']],'tray')}</div></div>${field('price','Price for one tray or egg','number')}${field('note','Buyer (optional)')}`;
   if(k==='buy') h+=`${field('item',c[0]==='feed'?'Feed type (e.g. layer mash)':'Name of item')}<div class="two"><div>${field('qty','Quantity bought','number')}</div><div>${select('unit','Unit',c[3],c[3][0])}</div></div>${field('price','Price per unit','number')}`;
   if(k==='labour') h+=`<div class="two"><div>${field('qty','Number of workers','number')}</div><div>${field('price','Pay per worker','number')}</div></div>${field('note','Work done (optional)')}`;
@@ -136,6 +137,7 @@ function formFor(c){
 
 function calc(){
   const c=cat(pick),el=$('total');if(!el||tab!=='add'&&tab!=='today')return;
+  if(c[2]==='eggs'){const t=k=>GROUPS.reduce((a,n)=>a+(+($(k+n)?.value||0)),0),col=t('c'),br=t('b');el.textContent=col||br?`Total: ${fmt(col)} collected, ${fmt(br)} broken`:'';return}
   const q=+($('qty')?.value||0),p=+($('price')?.value||0);
   el.textContent=['sale','buy','labour'].includes(c[2])&&q&&p?'Total: '+money(q*p):'';
 }
@@ -143,7 +145,7 @@ function calc(){
 function build(c){
   const g=id=>$(id)?.value.trim()??'',n=id=>Number(g(id))||0,k=c[2],e={type:c[0],date:g('date')};
   if(!/^\d{4}-\d\d-\d\d$/.test(e.date))return 'Choose a date.';
-  if(k==='eggs'){e.collected=n('collected');e.broken=n('broken');if(e.collected<=0)return 'Enter the number of eggs collected.';if(e.broken>e.collected||e.broken<0)return 'Broken eggs cannot be more than collected.'}
+  if(k==='eggs'){e.collected=0;e.broken=0;for(const i of GROUPS){const c=n('c'+i),b=n('b'+i);if(c<0||b<0||b>c)return `Chicken ${i}: broken eggs cannot be more than collected.`;e['c'+i]=c;e['b'+i]=b;e.collected+=c;e.broken+=b}if(e.collected<=0)return 'Enter the number of eggs collected.'}
   if(k==='sale'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price.';e.qty=n('qty');e.per=g('per');e.price=n('price');e.eggs=e.per==='tray'?e.qty*cfg.tray:e.qty;e.amount=e.qty*e.price;e.note=g('note')}
   if(k==='buy'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price per unit.';e.item=g('item');e.qty=n('qty');e.unit=g('unit');e.price=n('price');e.amount=e.qty*e.price}
   if(k==='labour'){if(n('qty')<=0||n('price')<=0)return 'Enter the workers and the pay.';e.qty=n('qty');e.price=n('price');e.amount=e.qty*e.price;e.note=g('note')}
@@ -153,12 +155,13 @@ function build(c){
 }
 
 function describe(e){
-  if(e.type==='eggs')return `${fmt(e.collected)} collected, ${fmt(e.broken)} broken`;
+  if(e.type==='eggs'){const t=`${fmt(e.collected)} collected, ${fmt(e.broken)} broken`;return e.c1===undefined?t:GROUPS.map(n=>`Chicken ${n}: ${fmt(e['c'+n])} (${fmt(e['b'+n])} broken)`).join(', ')+`. Total: ${t}`}
   if(e.type==='sale')return `${fmt(e.qty)} ${e.per==='tray'?'trays':'eggs'} at ${money(e.price)}${e.note?', '+e.note:''}`;
   if(e.type==='birds')return `${e.why} ${fmt(Math.abs(e.change))}${e.note?', '+e.note:''}`;
   if(e.type==='labour')return `${fmt(e.qty)} workers at ${money(e.price)}${e.note?', '+e.note:''}`;
   return [e.item,e.qty?`${fmt(e.qty)} ${e.unit}`:''].filter(Boolean).join(', ');
 }
+const groupRows=list=>GROUPS.map(n=>`<div class="row"><span>Chicken ${n}</span><b>${fmt(sum(of(list,'eggs'),'c'+n))} collected, ${fmt(sum(of(list,'eggs'),'b'+n))} broken</b></div>`).join('');
 const rows=list=>list.length?list.map(e=>`<div class="row"><div><strong>${cat(e.type)[1]}</strong><div class="sub">${e.date} · ${esc(describe(e))}</div></div><div style="text-align:right">${e.amount?`<b class="${e.type==='sale'?'good':''}">${money(e.amount)}</b><br>`:''}<button class="del" data-del="${e.id}" data-date="${e.date}">Delete</button></div></div>`).join(''):'<p class="sub">Nothing recorded yet.</p>';
 
 const views={
@@ -167,7 +170,7 @@ const views={
   const rate=b>0?col/b*100:0,fill=Math.min(30,Math.round(rate*.3));
   return `<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
    <div class="tray" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i class="${i<fill?'f':''}"></i>`).join('')}</div>
-   <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p></div>
+   <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p>${groupRows(t)}</div>
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(of(t,'sale'),'amount'))}</b></div>
    <div class="row"><span>Spent today</span><b>${money(sum(t.filter(e=>COSTS.includes(e.type)),'amount'))}</b></div></div>
@@ -184,7 +187,7 @@ const views={
    <div class="row"><span>Egg sales</span><b>${money(inc)}</b></div><div class="row"><span>Total costs</span><b>${money(out)}</b></div></div>
    <h2>Costs</h2><div class="card">${COSTS.map(c=>`<div class="row"><span>${cat(c)[1]}</span><b>${money(sum(of(m,c),'amount'))}</b></div>`).join('')}</div>
    <h2>Eggs and feed</h2><div class="card">
-   <div class="row"><span>Collected</span><b>${fmt(col)}</b></div><div class="row"><span>Broken</span><b>${fmt(br)}${col?` (${(br/col*100).toFixed(1)}%)`:''}</b></div>
+   ${groupRows(m)}<div class="row"><span>Total collected</span><b>${fmt(col)}</b></div><div class="row"><span>Broken</span><b>${fmt(br)}${col?` (${(br/col*100).toFixed(1)}%)`:''}</b></div>
    <div class="row"><span>Sold</span><b>${fmt(sum(of(m,'sale'),'eggs'))}</b></div>
    <div class="row"><span>Birds lost</span><b>${fmt(-sum(of(m,'birds').filter(e=>e.change<0),'change'))}</b></div>
    <div class="row"><span>Feed bought</span><b>${Object.entries(feed).map(([u,q])=>fmt(q)+' '+esc(u)).join(', ')||'0'}</b></div></div>

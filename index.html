@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poultry farm book</title>
+<meta name="claude:search" content="A phone-first farm record book for a laying hen flock. Record eggs collected, broken and sold, feed, medicine, wages, bills, rent, transport and fixed assets, and see the monthly profit or loss.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Farm Book">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f6b4a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  /* layout: one column, egg tray as the day's picture, fixed bottom tabs */
+  --bg:#eef1ec;--card:#ffffff;--ink:#17261f;--mute:#5b6b63;--line:#d5ddd5;
+  --yolk:#f2b01e;--leaf:#1f6b4a;--bad:#b23a2b;--on-leaf:#fff;
+  --display:-apple-system,system-ui,sans-serif;--body:-apple-system,system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101713;--card:#19221d;--ink:#e8efe9;--mute:#9bada3;--line:#2c3a32;--leaf:#6cc79b;--bad:#f08a7a;--on-leaf:#0d1a13;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101713;--card:#19221d;--ink:#e8efe9;--mute:#9bada3;--line:#2c3a32;--leaf:#6cc79b;--bad:#f08a7a;--on-leaf:#0d1a13;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--body);padding-bottom:96px}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font:800 28px/1.1 var(--display)}
+h2{font:800 19px var(--display);margin:22px 0 8px}
+.sub{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.big{font:800 44px/1 var(--display);font-variant-numeric:tabular-nums}
+.tray{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:12px 0 6px}
+.tray i{aspect-ratio:4/5;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;border:1.5px solid var(--line)}
+.tray i.f{background:var(--yolk);border-color:var(--yolk)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.row:last-child{border-bottom:0}
+.row b,.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.good{color:var(--leaf)}.bad{color:var(--bad)}
+label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+input,select{width:100%;min-width:0;font:600 17px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;margin-top:4px}
+button{font:700 16px var(--body);border:0;border-radius:10px;padding:13px 16px;cursor:pointer;background:var(--leaf);color:var(--on-leaf)}
+button:disabled{opacity:.5}
+button.wide{width:100%;margin-top:14px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.del{padding:6px 10px;font-size:13px;background:transparent;color:var(--bad);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--yolk);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.cats button{background:var(--card);color:var(--ink);border:1px solid var(--line);text-align:left}
+.cats button[aria-pressed="true"]{border-color:var(--leaf);box-shadow:inset 0 0 0 2px var(--leaf)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(8px + env(safe-area-inset-bottom))}
+nav button{background:none;color:var(--mute);font-size:13px;padding:12px 0}
+nav button[aria-current="page"]{color:var(--ink);box-shadow:inset 0 3px 0 var(--yolk);border-radius:0}
+#status{font-size:13px;color:var(--mute);min-height:19px}
+#toast{position:fixed;left:16px;right:16px;bottom:90px;max-width:488px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:11px 14px;display:none}
+header{position:sticky;top:0;z-index:2;background:#1f6b4a;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+header h1{font-size:22px;max-width:488px;margin:auto}
+button{-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.97)}
+nav svg{display:block;width:24px;height:24px;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current="page"]{color:var(--leaf);box-shadow:none}
+nav button{padding:6px 0}
+.card{border:0;box-shadow:0 1px 3px #0000001a}
+#status:empty{display:none}
+input[type=file]{font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>Poultry farm book</h1></header>
+<main>
+  <p id="status"></p>
+  <div id="view"></div>
+</main>
+<div id="toast" role="status"></div>
+<nav id="tabs"></nav>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+// Each category: id, label, kind of form, unit choices
+const CATS=[
+ ['eggs','Eggs collected','eggs'],['sale','Egg sale','sale'],
+ ['feed','Chicken feed','buy',['quintal','kg','bag']],['med','Medicine or herbs','buy',['bottle','pack','kg','g','litre','dose','piece']],
+ ['supply','Other bird supplies','buy',['piece','pack','kg','litre']],['labour','Daily labourers','labour'],
+ ['salary','Employee salary','money','Employee name'],['transport','Transport','money','Trip or purpose'],
+ ['electric','Electricity bill','money','Note'],['water','Water bill','money','Note'],
+ ['rent','House rent','money','Note'],['birds','Birds lost or added','birds'],['other','Other cost','money','What was it for?']];
+const cat=id=>CATS.find(c=>c[0]===id)||[id,id];
+const COSTS=['feed','med','supply','labour','salary','transport','electric','water','rent','other'];
+
+let db=null,dl=null,ready={m:false,a:false,c:false};
+let months={},assets=[],cfg={birds:1980,currency:'',tray:30};
+let tab='today',pick='feed',month=today().slice(0,7),assetOpen=false;
+const draft={};
+
+const all=()=>Object.values(months).flatMap(m=>Object.entries(m.entries||{}).map(([id,e])=>({id,...e}))).filter(e=>!e.gone);
+const fmt=n=>Number(n||0).toLocaleString('en-GB',{maximumFractionDigits:2});
+const money=n=>(cfg.currency?cfg.currency+' ':'')+fmt(n);
+const sum=(list,k)=>list.reduce((t,e)=>t+(Number(e[k])||0),0);
+const of=(list,t)=>list.filter(e=>e.type===t);
+const birdsNow=()=>cfg.birds+of(all(),'birds').reduce((t,e)=>t+Number(e.change||0),0);
+const stock=()=>{const a=all();return sum(of(a,'eggs'),'collected')-sum(of(a,'eggs'),'broken')-sum(of(a,'sale'),'eggs')};
+
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+const canSave=()=>db&&ready.m&&ready.a&&ready.c;
+
+async function saveEntry(id,e){
+  const m=e.date.slice(0,7),ref=db.doc('months/'+m),data={entries:{[id]:e}};
+  if(months[m]) await ref.update(data); else {months[m]=data;await ref.set(data)}
+}
+
+function field(id,label,type='text',val='',extra=''){
+  const v=draft[id]??val;
+  return `<label for="${id}">${label}</label><input id="${id}" type="${type}" ${type==='number'?'inputmode="decimal" min="0" step="any"':''} value="${esc(v)}" ${extra}>`;
+}
+function select(id,label,opts,val){
+  const v=draft[id]??val;
+  return `<label for="${id}">${label}</label><select id="${id}">${opts.map(o=>{const [k,t]=Array.isArray(o)?o:[o,o];return `<option value="${k}" ${k==v?'selected':''}>${t}</option>`}).join('')}</select>`;
+}
+
+function formFor(c){
+  const k=c[2];let h=field('date','Date','date',today());
+  if(k==='eggs') h+=`<div class="two"><div>${field('collected','Eggs collected (incl. broken)','number')}</div><div>${field('broken','Of which broken','number')}</div></div>`;
+  if(k==='sale') h+=`<div class="two"><div>${field('qty','Quantity','number')}</div><div>${select('per','Counted in',[['tray','Trays of '+cfg.tray],['egg','Single eggs']],'tray')}</div></div>${field('price','Price for one tray or egg','number')}${field('note','Buyer (optional)')}`;
+  if(k==='buy') h+=`${field('item',c[0]==='feed'?'Feed type (e.g. layer mash)':'Name of item')}<div class="two"><div>${field('qty','Quantity bought','number')}</div><div>${select('unit','Unit',c[3],c[3][0])}</div></div>${field('price','Price per unit','number')}`;
+  if(k==='labour') h+=`<div class="two"><div>${field('qty','Number of workers','number')}</div><div>${field('price','Pay per worker','number')}</div></div>${field('note','Work done (optional)')}`;
+  if(k==='money') h+=`${field('item',c[3])}${field('amount','Amount paid','number')}`;
+  if(k==='birds') h+=`${select('why','What happened',[['died','Birds died'],['culled','Birds culled or sold'],['added','Birds added']],'died')}${field('qty','Number of birds','number')}${field('note','Note (optional)')}`;
+  return `<form id="entry" class="card" novalidate><h2 style="margin-top:0">${c[1]}</h2>${h}<p class="sub" id="total" aria-live="polite"></p><button class="wide" ${canSave()?'':'disabled'}>Save ${c[1].toLowerCase()}</button></form>`;
+}
+
+function calc(){
+  const c=cat(pick),el=$('total');if(!el||tab!=='add'&&tab!=='today')return;
+  const q=+($('qty')?.value||0),p=+($('price')?.value||0);
+  el.textContent=['sale','buy','labour'].includes(c[2])&&q&&p?'Total: '+money(q*p):'';
+}
+
+function build(c){
+  const g=id=>$(id)?.value.trim()??'',n=id=>Number(g(id))||0,k=c[2],e={type:c[0],date:g('date')};
+  if(!/^\d{4}-\d\d-\d\d$/.test(e.date))return 'Choose a date.';
+  if(k==='eggs'){e.collected=n('collected');e.broken=n('broken');if(e.collected<=0)return 'Enter the number of eggs collected.';if(e.broken>e.collected||e.broken<0)return 'Broken eggs cannot be more than collected.'}
+  if(k==='sale'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price.';e.qty=n('qty');e.per=g('per');e.price=n('price');e.eggs=e.per==='tray'?e.qty*cfg.tray:e.qty;e.amount=e.qty*e.price;e.note=g('note')}
+  if(k==='buy'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price per unit.';e.item=g('item');e.qty=n('qty');e.unit=g('unit');e.price=n('price');e.amount=e.qty*e.price}
+  if(k==='labour'){if(n('qty')<=0||n('price')<=0)return 'Enter the workers and the pay.';e.qty=n('qty');e.price=n('price');e.amount=e.qty*e.price;e.note=g('note')}
+  if(k==='money'){if(n('amount')<=0)return 'Enter the amount paid.';e.item=g('item');e.amount=n('amount')}
+  if(k==='birds'){if(n('qty')<=0)return 'Enter the number of birds.';e.why=g('why');e.change=(e.why==='added'?1:-1)*n('qty');e.note=g('note')}
+  return e;
+}
+
+function describe(e){
+  if(e.type==='eggs')return `${fmt(e.collected)} collected, ${fmt(e.broken)} broken`;
+  if(e.type==='sale')return `${fmt(e.qty)} ${e.per==='tray'?'trays':'eggs'} at ${money(e.price)}${e.note?', '+e.note:''}`;
+  if(e.type==='birds')return `${e.why} ${fmt(Math.abs(e.change))}${e.note?', '+e.note:''}`;
+  if(e.type==='labour')return `${fmt(e.qty)} workers at ${money(e.price)}${e.note?', '+e.note:''}`;
+  return [e.item,e.qty?`${fmt(e.qty)} ${e.unit}`:''].filter(Boolean).join(', ');
+}
+const rows=list=>list.length?list.map(e=>`<div class="row"><div><strong>${cat(e.type)[1]}</strong><div class="sub">${e.date} · ${esc(describe(e))}</div></div><div style="text-align:right">${e.amount?`<b class="${e.type==='sale'?'good':''}">${money(e.amount)}</b><br>`:''}<button class="del" data-del="${e.id}" data-date="${e.date}">Delete</button></div></div>`).join(''):'<p class="sub">Nothing recorded yet.</p>';
+
+const views={
+ today(){
+  const d=today(),t=all().filter(e=>e.date===d),col=sum(of(t,'eggs'),'collected'),br=sum(of(t,'eggs'),'broken'),b=birdsNow();
+  const rate=b>0?col/b*100:0,fill=Math.min(30,Math.round(rate*.3));
+  return `<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
+   <div class="tray" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i class="${i<fill?'f':''}"></i>`).join('')}</div>
+   <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p></div>
+   <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
+   <div class="row"><span>Sold today</span><b class="good">${money(sum(of(t,'sale'),'amount'))}</b></div>
+   <div class="row"><span>Spent today</span><b>${money(sum(t.filter(e=>COSTS.includes(e.type)),'amount'))}</b></div></div>
+   <div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
+   <h2>Today's records</h2><div class="card">${rows(t)}</div>`;
+ },
+ add(){return `<div class="cats">${CATS.map(c=>`<button type="button" data-pick="${c[0]}" aria-pressed="${c[0]===pick}">${c[1]}</button>`).join('')}</div>${formFor(cat(pick))}`},
+ month(){
+  const m=all().filter(e=>e.date.startsWith(month)),inc=sum(of(m,'sale'),'amount'),out=sum(m.filter(e=>COSTS.includes(e.type)),'amount');
+  const col=sum(of(m,'eggs'),'collected'),br=sum(of(m,'eggs'),'broken');
+  const feed={};of(m,'feed').forEach(e=>feed[e.unit]=(feed[e.unit]||0)+e.qty);
+  return `<label for="month">Month</label><input id="month" type="month" value="${month}">
+   <div class="card"><p class="sub">${inc-out<0?'Loss':'Profit'} this month</p><div class="big ${inc-out<0?'bad':'good'}">${money(Math.abs(inc-out))}</div>
+   <div class="row"><span>Egg sales</span><b>${money(inc)}</b></div><div class="row"><span>Total costs</span><b>${money(out)}</b></div></div>
+   <h2>Costs</h2><div class="card">${COSTS.map(c=>`<div class="row"><span>${cat(c)[1]}</span><b>${money(sum(of(m,c),'amount'))}</b></div>`).join('')}</div>
+   <h2>Eggs and feed</h2><div class="card">
+   <div class="row"><span>Collected</span><b>${fmt(col)}</b></div><div class="row"><span>Broken</span><b>${fmt(br)}${col?` (${(br/col*100).toFixed(1)}%)`:''}</b></div>
+   <div class="row"><span>Sold</span><b>${fmt(sum(of(m,'sale'),'eggs'))}</b></div>
+   <div class="row"><span>Birds lost</span><b>${fmt(-sum(of(m,'birds').filter(e=>e.change<0),'change'))}</b></div>
+   <div class="row"><span>Feed bought</span><b>${Object.entries(feed).map(([u,q])=>fmt(q)+' '+esc(u)).join(', ')||'0'}</b></div></div>
+   <h2>All records this month</h2><div class="card">${rows(m.sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)))}</div>
+   ${dl?'<button class="wide ghost" id="export">Download this month (CSV)</button>':''}`;
+ },
+ assets(){
+  const live=assets.filter(a=>!a.gone);
+  return `<div class="card"><p class="sub">Fixed assets</p><div class="big">${fmt(sum(live,'qty'))}</div><p class="sub">items, costing ${money(live.reduce((t,a)=>t+a.qty*a.price,0))}. Not counted in monthly costs.</p></div>
+  <form id="asset" class="card" novalidate><h2 style="margin-top:0">Register an asset</h2>${field('aname','Asset (e.g. feeder, drinker, cage)')}
+  <div class="two"><div>${field('aqty','How many','number')}</div><div>${field('aprice','Cost of one','number')}</div></div>
+  <div class="two"><div>${field('adate','Date bought','date',today())}</div><div>${select('acond','Condition',['Good','Needs repair','Broken'],'Good')}</div></div>
+  <button class="wide" ${canSave()?'':'disabled'}>Save asset</button></form>
+  <h2>Register</h2><div class="card">${live.length?live.map(a=>`<div class="row"><div><strong>${esc(a.name)}</strong><div class="sub">${fmt(a.qty)} × ${money(a.price)}, ${esc(a.date)}, ${esc(a.cond)}</div></div><button class="del" data-asset="${a.id}">Remove</button></div>`).join(''):'<p class="sub">No assets yet.</p>'}</div>`;
+ },
+ setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2>${field('birds','Starting number of birds','number',cfg.birds)}${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('tray','Eggs in one tray','number',cfg.tray)}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
+  <div class="card"><p class="sub">Birds now: ${fmt(birdsNow())}. Record deaths or new birds under Add, not by changing the starting number.</p></div>
+  <div class="card"><h2 style="margin-top:0">Backup</h2><p class="sub">Records are kept only on this phone. Save a backup to Files or send it to yourself every week.</p><button class="wide" id="backup">Save a backup</button><label for="restore">Restore from a backup file</label><input id="restore" type="file" accept=".json,application/json"></div>`}
+};
+
+const TABS=[['today','Today','<path d="M3 11 12 4l9 7M5 10v10h14V10"/>'],['add','Add','<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'],['month','Month','<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'],['assets','Assets','<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>'],['setup','Setup','<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>']];
+function render(){
+  const f=document.activeElement,fid=f&&$('view').contains(f)&&f.id;
+  // a live update must not interrupt typing
+  if(fid&&/INPUT|SELECT/.test(f.tagName))return;
+  $('view').innerHTML=views[tab]();
+  $('tabs').innerHTML=TABS.map(([k,t,i])=>`<button data-tab="${k}" ${k===tab?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${t}</button>`).join('');
+  calc();
+}
+function go(t){tab=t;for(const k in draft)delete draft[k];document.activeElement?.blur();render();scrollTo(0,0)}
+
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='month'){if(t.value){month=t.value;t.blur();render()}return}draft[t.id]=t.value;calc()});
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab)return go(d.tab);
+  if(d.go){pick=d.go;return go('add')}
+  if(d.pick){pick=d.pick;return go('add')}
+  if(d.del||d.asset){
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again';return}
+    try{
+      if(d.del)await db.doc('months/'+d.date.slice(0,7)).update({entries:{[d.del]:{gone:true}}});
+      else await db.doc('assets/'+d.asset).update({gone:true});
+      b.blur();toast('Removed');render();
+    }catch(e){toast('Could not remove it. Check your connection and try again.')}
+  }
+  if(b.id==='export'){
+    const q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+    const data=['Date,Category,Details,Amount'].concat(all().filter(e=>e.date.startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,cat(e.type)[1],describe(e),e.amount||''].map(q).join(','))).join('\n');
+    try{await dl.save({filename:`farm-${month}.csv`,data})}catch(e){toast('Download did not happen.')}
+  }
+});
+let busy=false;
+document.addEventListener('submit',async ev=>{
+  ev.preventDefault();if(!canSave()||busy)return;
+  const id=ev.target.id,v=i=>$(i).value.trim();
+  let job;
+  if(id==='entry'){const e=build(cat(pick));if(typeof e==='string')return toast(e);job=()=>saveEntry(uid(),e)}
+  if(id==='asset'){const a={name:v('aname'),qty:+v('aqty'),price:+v('aprice')||0,date:v('adate'),cond:v('acond')};if(!a.name||!(a.qty>0))return toast('Enter the asset name and how many.');job=()=>db.collection('assets').add(a)}
+  if(id==='settings'){const c={birds:+v('birds')||0,currency:v('currency').slice(0,6),tray:+v('tray')||30};job=()=>db.doc('config/main').set(c)}
+  busy=true;$('status').textContent='Saving…';
+  const slow=setTimeout(()=>$('status').textContent='Still saving. Keep this page open until you have a connection.',8000);
+  try{await job();for(const k in draft)delete draft[k];document.activeElement?.blur();render();toast('Saved')}
+  catch(e){toast('Not saved. Your phone may be out of storage.')}
+  clearTimeout(slow);busy=false;$('status').textContent='';
+});
+
+const KEY='farmbook-v1';
+let store={months:{},assets:{},config:{}};
+try{store={...store,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+function load(){months=store.months;assets=Object.entries(store.assets).map(([id,d])=>({id,...d}));cfg={birds:1980,currency:'',tray:30,...store.config.main}}
+function commit(change){const next=JSON.parse(JSON.stringify(store));change(next);localStorage.setItem(KEY,JSON.stringify(next));store=next;load()}
+const merge=(a,b)=>{for(const k in b)a[k]=b[k]&&typeof b[k]==='object'&&a[k]?merge(a[k],b[k]):b[k];return a};
+db={
+  doc(p){const [c,id]=p.split('/');return{set:async d=>commit(s=>s[c][id]=d),update:async d=>commit(s=>merge(s[c][id],d))}},
+  collection(c){return{add:async d=>commit(s=>s[c][uid()]=d)}}
+};
+async function give(filename,text,type){
+  const file=new File([text],filename,{type});
+  if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]});
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=filename;a.click();
+}
+dl={save:({filename,data})=>give(filename,data,'text/csv')};
+document.addEventListener('click',e=>{if(e.target.closest('#backup'))give(`farm-backup-${today()}.json`,JSON.stringify(store),'application/json').catch(()=>{})});
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='restore'||!e.target.files[0])return;
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!d.months||!d.assets||!d.config)throw 0;
+    commit(s=>{merge(s.months,d.months);merge(s.assets,d.assets);merge(s.config,d.config)});
+    render();toast('Backup restored');
+  }catch(x){toast('That file is not a farm backup.')}
+});
+load();ready={m:true,a:true,c:true};$('status').textContent='';render();
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

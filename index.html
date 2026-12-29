@@ -31,7 +31,12 @@ h2{font:800 19px var(--display);margin:22px 0 8px}
 .sub{color:var(--mute);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
 .big{font:800 44px/1 var(--display);font-variant-numeric:tabular-nums}
-.list{max-height:320px;overflow-y:auto}
+.date{display:block;width:100%;margin-top:6px;background:none;color:var(--mute);font-weight:600}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0;text-align:center}
+.cal button{background:none;color:var(--ink);padding:10px 0;border-radius:0;font-weight:600}
+.cal button.out{color:var(--mute);opacity:.55}
+.cal button[aria-pressed="true"]{background:var(--yolk);color:#17261f;opacity:1}
 .total{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:12px;border:2px solid var(--yolk);border-radius:10px;font-weight:700}
 .total .big{font-size:32px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:8px}
@@ -100,7 +105,7 @@ const COSTS=['feed','med','supply','labour','salary','transport','electric','wat
 
 let db=null,dl=null,ready={m:false,a:false,c:false};
 let months={},assets=[],cfg={birds:1980,currency:'',tray:30};
-let kind='collected',period='day',tab='today',pick='feed',month=today().slice(0,7),assetOpen=false;
+let picked=null,calOpen=false,calMonth='',kind='collected',period='day',tab='today',pick='feed',month=today().slice(0,7),assetOpen=false;
 const draft={};
 
 const all=()=>Object.values(months).flatMap(m=>Object.entries(m.entries||{}).map(([id,e])=>({id,...e}))).filter(e=>!e.gone);
@@ -170,27 +175,39 @@ function describe(e){
 const groupRows=list=>GROUPS.map(n=>`<div class="row"><span>Chicken ${n}</span><b>${fmt(sum(of(list,'eggs'),'c'+n))} collected, ${fmt(sum(of(list,'eggs'),'b'+n))} broken</b></div>`).join('');
 const dayOf=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const show=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-// key that groups records by day, week (starting Monday) or month
-function keyOf(date){
-  if(period==='month')return date.slice(0,7);
-  if(period==='day')return date;
-  const d=dayOf(date);d.setDate(d.getDate()-(d.getDay()+6)%7);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const isoOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const short=iso=>`${iso.slice(8)}/${iso.slice(5,7)}/${iso.slice(2,4)}`;
+// first and last date of the chosen day, week (Monday to Sunday) or month
+function range(){
+  const d=dayOf(picked||today());
+  if(period==='week'){d.setDate(d.getDate()-(d.getDay()+6)%7);const e=new Date(d);e.setDate(e.getDate()+6);return [isoOf(d),isoOf(e)]}
+  if(period==='month')return [isoOf(new Date(d.getFullYear(),d.getMonth(),1)),isoOf(new Date(d.getFullYear(),d.getMonth()+1,0))];
+  return [isoOf(d),isoOf(d)];
 }
-function labelOf(k){
-  if(period==='month')return dayOf(k+'-01').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-  if(period==='day')return show(dayOf(k));
-  const end=dayOf(k);end.setDate(end.getDate()+6);return `${show(dayOf(k))} to ${show(end)}`;
+function calendar(){
+  const [from,to]=range(),first=dayOf(calMonth+'-01'),y=first.getFullYear(),m=first.getMonth();
+  const lead=(first.getDay()+6)%7,cells=Math.ceil((lead+new Date(y,m+1,0).getDate())/7)*7;
+  let h=['Mo','Tu','We','Th','Fr','Sa','Su'].map(x=>`<span class="sub">${x}</span>`).join('');
+  for(let i=0;i<cells;i++){const d=new Date(y,m,1-lead+i),k=isoOf(d),on=k>=from&&k<=to;
+    h+=`<button type="button" data-day="${k}" class="${d.getMonth()===m?'':'out'}" aria-pressed="${on}" aria-label="${show(d)}">${d.getDate()}</button>`}
+  return `<div class="card"><div class="calhead"><button type="button" class="ghost" data-step="-1" aria-label="Previous month">‹</button><strong>${first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</strong><button type="button" class="ghost" data-step="1" aria-label="Next month">›</button></div><div class="cal">${h}</div></div>`;
 }
 function history(){
-  const sold=kind==='sold',groups={};
-  of(all(),sold?'sale':'eggs').forEach(e=>(groups[keyOf(e.date)]??=[]).push(e));
-  const keys=Object.keys(groups).sort().reverse().slice(0,60);
+  const sold=kind==='sold',[from,to]=range();
+  const l=of(all(),sold?'sale':'eggs').filter(e=>e.date>=from&&e.date<=to);
   const seg=(attr,now,opts,label)=>`<div class="seg" role="group" aria-label="${label}">${opts.map(([v,t])=>`<button type="button" data-${attr}="${v}" aria-pressed="${v===now}">${t}</button>`).join('')}</div>`;
-  return seg('kind',kind,[['collected','Eggs collected'],['sold','Eggs sold']],'What to list')
+  const line=(t,v)=>`<div class="row"><span>${t}</span><b>${v}</b></div>`;
+  let body=`<p class="sub">No eggs ${sold?'sold':'collected'} recorded for this ${period}.</p>`;
+  if(l.length){
+    if(sold){const n=sum(l,'eggs');body=line('Eggs sold',fmt(n))+line('Trays',fmt(n/cfg.tray))+line('Money received',money(sum(l,'amount')))}
+    else body=GROUPS.map(n=>line('Chicken '+n,fmt(sum(l,'c'+n)))).join('')
+      +(l.some(e=>e.c1===undefined)?line('Not split by chicken',fmt(sum(l.filter(e=>e.c1===undefined),'collected'))):'')
+      +line('Broken',fmt(sum(l,'broken')))+line('Total collected',fmt(sum(l,'collected')));
+  }
+  return seg('kind',kind,[['collected','Eggs collected'],['sold','Eggs sold']],'What to show')
     +seg('period',period,[['day','Daily'],['week','Weekly'],['month','Monthly']],'Period')
-    +`<div class="card list">${keys.length?keys.map(k=>{const l=groups[k],total=sum(l,sold?'eggs':'collected');
-      const detail=sold?`${fmt(total/cfg.tray)} trays · ${money(sum(l,'amount'))}`:(l.some(e=>e.c1!==undefined)?GROUPS.map(n=>`Chicken ${n}: ${fmt(sum(l,'c'+n))}`).join(' · '):'Not split by chicken')+` · Broken: ${fmt(sum(l,'broken'))}`;
-      return `<div class="row"><div><strong>${labelOf(k)}</strong><div class="sub">${detail}</div></div><b>${fmt(total)} eggs</b></div>`}).join(''):`<p class="sub">No ${sold?'sales':'collections'} recorded yet.</p>`}</div>`;
+    +`<button type="button" class="date" id="datebtn" aria-expanded="${calOpen}">${period==='day'?short(from):short(from)+' - '+short(to)}</button>`
+    +(calOpen?calendar():'')+`<div class="card">${body}</div>`;
 }
 const rows=list=>list.length?list.map(e=>`<div class="row"><div><strong>${cat(e.type)[1]}</strong><div class="sub">${e.date} · ${esc(describe(e))}</div></div><div style="text-align:right">${e.amount?`<b class="${e.type==='sale'?'good':''}">${money(e.amount)}</b><br>`:''}<button class="del" data-del="${e.id}" data-date="${e.date}">Delete</button></div></div>`).join(''):'<p class="sub">Nothing recorded yet.</p>';
 
@@ -252,7 +269,10 @@ function go(t){tab=t;for(const k in draft)delete draft[k];document.activeElement
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='month'){if(t.value){month=t.value;t.blur();render()}return}draft[t.id]=t.value;calc()});
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.tab)return go(d.tab);
+  if(d.tab){calOpen=false;return go(d.tab)}
+  if(b.id==='datebtn'){calOpen=!calOpen;calMonth=(picked||today()).slice(0,7);return render()}
+  if(d.step){const x=dayOf(calMonth+'-01');x.setMonth(x.getMonth()+Number(d.step));calMonth=isoOf(x).slice(0,7);return render()}
+  if(d.day){picked=d.day;calOpen=false;return render()}
   if(d.kind){kind=d.kind;return render()}
   if(d.period){period=d.period;return render()}
   if(d.go){pick=d.go;return go('add')}

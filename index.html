@@ -32,6 +32,8 @@ h2{font:800 19px var(--display);margin:22px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
 .big{font:800 44px/1 var(--display);font-variant-numeric:tabular-nums}
 .list{max-height:320px;overflow-y:auto}
+.total{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:12px;border:2px solid var(--yolk);border-radius:10px;font-weight:700}
+.total .big{font-size:32px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-top:8px}
 .seg button{background:none;color:var(--ink);padding:11px 4px}
 .seg button[aria-pressed="true"]{background:var(--yolk);color:#17261f}
@@ -139,7 +141,7 @@ function formFor(c){
 }
 
 function calc(){
-  if($('btotal')){const v=GROUPS.map(n=>$('birds'+n).value);$('btotal').textContent='Total: '+fmt(v.some(x=>x!=='')?v.reduce((t,x)=>t+Number(x),0):cfg.birds)+' birds'}
+  if($('btotal')){const v=GROUPS.map(n=>$('birds'+n).value);$('btotal').textContent=fmt(v.some(x=>x!=='')?v.reduce((t,x)=>t+Number(x),0):cfg.birds)}
   const c=cat(pick),el=$('total');if(!el||tab!=='add'&&tab!=='today')return;
   if(c[2]==='eggs'){const t=k=>GROUPS.reduce((a,n)=>a+(+($(k+n)?.value||0)),0),col=t('c'),br=t('b');el.textContent=col||br?`Total: ${fmt(col)} collected, ${fmt(br)} broken`:'';return}
   const q=+($('qty')?.value||0),p=+($('price')?.value||0);
@@ -230,7 +232,7 @@ const views={
   <button class="wide" ${canSave()?'':'disabled'}>Save asset</button></form>
   <h2>Register</h2><div class="card">${live.length?live.map(a=>`<div class="row"><div><strong>${esc(a.name)}</strong><div class="sub">${fmt(a.qty)} × ${money(a.price)}, ${esc(a.date)}, ${esc(a.cond)}</div></div><button class="del" data-asset="${a.id}">Remove</button></div>`).join(''):'<p class="sub">No assets yet.</p>'}</div>`;
  },
- setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2><h2>Number of birds</h2><div class="two">${GROUPS.map(n=>`<div>${field('birds'+n,'Chicken '+n,'number',cfg['b'+n]??'')}</div>`).join('')}</div><p class="sub" id="btotal" aria-live="polite"></p>${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('tray','Eggs in one tray','number',cfg.tray)}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
+ setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2><h2>Number of birds</h2><div class="two">${GROUPS.map(n=>`<div>${field('birds'+n,'Chicken '+n,'number',cfg['b'+n]??'')}</div>`).join('')}</div><div class="total"><span>Total birds</span><output class="big" id="btotal"></output></div>${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('tray','Eggs in one tray','number',cfg.tray)}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
   <div class="card"><p class="sub">Birds now: ${cfg.b1===undefined?'':GROUPS.map(n=>`Chicken ${n}: ${fmt(groupNow(n))}, `).join('')}total: ${fmt(birdsNow())}. Record deaths or new birds under Add, not by changing the starting numbers.</p></div>
   <div class="card"><h2 style="margin-top:0">Backup</h2><p class="sub">Records are kept only on this phone. Save a backup to Files or send it to yourself every week.</p><button class="wide" id="backup">Save a backup</button><label for="restore">Restore from a backup file</label><input id="restore" type="file" accept=".json,application/json"></div>
   <div class="card"><h2 style="margin-top:0">Start again</h2><p class="sub">Erases all records and assets on this phone. Farm settings stay. This cannot be undone without a backup.</p><button class="wide ghost bad" id="erase">Erase all records</button></div>`}

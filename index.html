@@ -141,7 +141,7 @@ function select(id,label,opts,val){
 function formFor(c){
   const k=c[2];let h=field('date','Date','date',today());
   if(k==='eggs') h+=GROUPS.map(n=>`<h2>Chicken ${n}</h2><div class="two"><div>${field('c'+n,'Collected (incl. broken)','number')}</div><div>${field('b'+n,'Of which broken','number')}</div></div>`).join('');
-  if(k==='sale') h+=`<div class="two"><div>${field('qty','Quantity','number')}</div><div>${select('per','Counted in',[['tray','Trays of '+cfg.tray],['egg','Single eggs']],'tray')}</div></div>${field('price','Price for one tray or egg','number')}${select('paid','Payment',[['cash','Cash'],['credit','Credit']],'cash')}
+  if(k==='sale') h+=`<div class="two"><div>${field('qty','Quantity','number')}</div><div>${select('per','Counted in',[['tray','Trays of '+cfg.tray],['egg','Single eggs']],'tray')}</div></div><div class="two"><div>${field('price','Price'+(cfg.currency?' in '+esc(cfg.currency):''),'number')}</div><div>${select('pfor','Price is for',[['egg','One egg'],['tray','One tray']],'egg')}</div></div>${select('paid','Payment',[['cash','Cash'],['credit','Credit']],'cash')}
   <h2>Customer</h2><p class="sub">Name and phone are needed for credit.</p>${field('cname','Customer or business name','text','','list="customers" autocomplete="off"')}<datalist id="customers">${[...new Set(of(all(),'sale').map(e=>e.cname).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   ${field('cphone','Phone number','tel')}<div class="two"><div>${field('carea','Location (area)')}</div><div>${field('ccity','City','text','AA')}</div></div>`;
   if(k==='buy') h+=`${field('item',c[0]==='feed'?'Feed type (e.g. layer mash)':'Name of item')}<div class="two"><div>${field('qty','Quantity bought','number')}</div><div>${select('unit','Unit',c[3],c[3][0])}</div></div>${field('price','Price per unit','number')}`;
@@ -156,9 +156,8 @@ function calc(){
   const c=cat(pick),el=$('total');if(!el||tab!=='add'&&tab!=='today')return;
   if(c[2]==='eggs'){const t=k=>GROUPS.reduce((a,n)=>a+(+($(k+n)?.value||0)),0),col=t('c'),br=t('b');el.textContent=col||br?`Total: ${fmt(col)} collected, ${fmt(br)} broken`:'';return}
   const q=+($('qty')?.value||0),p=+($('price')?.value||0);
-  if(c[2]==='sale'){const tray=$('per').value==='tray';
-    document.querySelector('label[for="price"]').textContent=tray?'Price for one tray of '+cfg.tray+' eggs':'Price for one egg';
-    el.textContent=q?`${fmt(q)} ${tray?'trays':'eggs'}${tray?' = '+fmt(q*cfg.tray)+' eggs':''}.${p?' Total: '+money(q*p):''}`:'';return}
+  if(c[2]==='sale'){const eggs=q*($('per').value==='tray'?cfg.tray:1),each=$('pfor').value==='egg',n=each?eggs:eggs/cfg.tray;
+    el.textContent=q?($('per').value==='tray'?`${fmt(q)} trays × ${cfg.tray} = ${fmt(eggs)} eggs. `:'')+(p?`${fmt(n)} ${each?'eggs':'trays'} × ${money(p)} = ${money(n*p)}`:''):'';return}
   el.textContent=['buy','labour'].includes(c[2])&&q&&p?'Total: '+money(q*p):'';
 }
 
@@ -166,7 +165,7 @@ function build(c){
   const g=id=>$(id)?.value.trim()??'',n=id=>Number(g(id))||0,k=c[2],e={type:c[0],date:g('date')};
   if(!/^\d{4}-\d\d-\d\d$/.test(e.date))return 'Choose a date.';
   if(k==='eggs'){e.collected=0;e.broken=0;for(const i of GROUPS){const c=n('c'+i),b=n('b'+i);if(c<0||b<0||b>c)return `Chicken ${i}: broken eggs cannot be more than collected.`;e['c'+i]=c;e['b'+i]=b;e.collected+=c;e.broken+=b}if(e.collected<=0)return 'Enter the number of eggs collected.'}
-  if(k==='sale'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price.';e.qty=n('qty');e.per=g('per');e.price=n('price');e.eggs=e.per==='tray'?e.qty*cfg.tray:e.qty;e.amount=e.qty*e.price;e.pay=g('paid');e.cname=g('cname');e.cphone=g('cphone');e.carea=g('carea');e.ccity=g('ccity');
+  if(k==='sale'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price.';e.qty=n('qty');e.per=g('per');e.price=n('price');e.eggs=e.per==='tray'?e.qty*cfg.tray:e.qty;e.pfor=g('pfor');e.amount=Math.round((e.pfor==='egg'?e.eggs:e.eggs/cfg.tray)*e.price*100)/100;e.pay=g('paid');e.cname=g('cname');e.cphone=g('cphone');e.carea=g('carea');e.ccity=g('ccity');
     const old=of(all(),'sale').filter(x=>x.cname&&x.cname.toLowerCase()===e.cname.toLowerCase()&&(!e.cphone||x.cphone===e.cphone)).pop();
     if(old){e.cphone||=old.cphone;e.carea||=old.carea}
     if(e.pay==='credit'&&(!e.cname||!e.cphone))return 'Enter the customer name and phone number for credit.'}
@@ -179,7 +178,7 @@ function build(c){
 
 function describe(e){
   if(e.type==='eggs'){const t=`${fmt(e.collected)} collected, ${fmt(e.broken)} broken`;return e.c1===undefined?t:GROUPS.map(n=>`Chicken ${n}: ${fmt(e['c'+n])} (${fmt(e['b'+n])} broken)`).join(', ')+`. Total: ${t}`}
-  if(e.type==='sale')return `${fmt(e.qty)} ${e.per==='tray'?'trays':'eggs'} at ${money(e.price)}, ${e.pay==='credit'?'credit':'cash'}${e.cname?', '+[e.cname,e.cphone,place(e)].filter(Boolean).join(', '):''}${e.note?', '+e.note:''}`;
+  if(e.type==='sale')return `${fmt(e.qty)} ${e.per==='tray'?`trays (${fmt(e.eggs)} eggs)`:'eggs'} at ${money(e.price)} per ${e.pfor||e.per}, ${e.pay==='credit'?'credit':'cash'}${e.cname?', '+[e.cname,e.cphone,place(e)].filter(Boolean).join(', '):''}${e.note?', '+e.note:''}`;
   if(e.type==='pay')return 'from '+e.cname;
   if(e.type==='birds')return `${e.g?'Chicken '+e.g+', ':''}${e.why} ${fmt(Math.abs(e.change))}${e.note?', '+e.note:''}`;
   if(e.type==='labour')return `${fmt(e.qty)} workers at ${money(e.price)}${e.note?', '+e.note:''}`;

@@ -220,6 +220,10 @@ const views={
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(of(t,'sale'),'amount'))}</b></div>
    <div class="row"><span>Spent today</span><b>${money(sum(t.filter(e=>COSTS.includes(e.type)),'amount'))}</b></div></div>
+   <h2>Eggs broken</h2><div class="card"><p class="sub">Given to staff to eat. Not counted in eggs in store.</p>
+   <div class="row"><span>Today</span><b>${fmt(br)}</b></div>
+   <div class="row"><span>This month</span><b>${fmt(sum(of(all(),'eggs').filter(e=>e.date.startsWith(d.slice(0,7))),'broken'))}</b></div>
+   <div class="row"><span>All records</span><b>${fmt(sum(of(all(),'eggs'),'broken'))}</b></div></div>
    <div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
    <h2>Today's records</h2><div class="card">${rows(t)}</div>`;
  },

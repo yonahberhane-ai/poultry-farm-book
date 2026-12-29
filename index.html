@@ -156,7 +156,10 @@ function calc(){
   const c=cat(pick),el=$('total');if(!el||tab!=='add'&&tab!=='today')return;
   if(c[2]==='eggs'){const t=k=>GROUPS.reduce((a,n)=>a+(+($(k+n)?.value||0)),0),col=t('c'),br=t('b');el.textContent=col||br?`Total: ${fmt(col)} collected, ${fmt(br)} broken`:'';return}
   const q=+($('qty')?.value||0),p=+($('price')?.value||0);
-  el.textContent=['sale','buy','labour'].includes(c[2])&&q&&p?'Total: '+money(q*p):'';
+  if(c[2]==='sale'){const tray=$('per').value==='tray';
+    document.querySelector('label[for="price"]').textContent=tray?'Price for one tray of '+cfg.tray+' eggs':'Price for one egg';
+    el.textContent=q?`${fmt(q)} ${tray?'trays':'eggs'}${tray?' = '+fmt(q*cfg.tray)+' eggs':''}.${p?' Total: '+money(q*p):''}`:'';return}
+  el.textContent=['buy','labour'].includes(c[2])&&q&&p?'Total: '+money(q*p):'';
 }
 
 function build(c){

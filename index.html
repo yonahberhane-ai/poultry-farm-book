@@ -107,6 +107,7 @@ const money=n=>(cfg.currency?cfg.currency+' ':'')+fmt(n);
 const sum=(list,k)=>list.reduce((t,e)=>t+(Number(e[k])||0),0);
 const of=(list,t)=>list.filter(e=>e.type===t);
 const birdsNow=()=>cfg.birds+of(all(),'birds').reduce((t,e)=>t+Number(e.change||0),0);
+const groupNow=n=>(cfg['b'+n]||0)+of(all(),'birds').filter(e=>e.g===n).reduce((t,e)=>t+Number(e.change||0),0);
 const stock=()=>{const a=all();return sum(of(a,'eggs'),'collected')-sum(of(a,'eggs'),'broken')-sum(of(a,'sale'),'eggs')};
 
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
@@ -133,11 +134,12 @@ function formFor(c){
   if(k==='buy') h+=`${field('item',c[0]==='feed'?'Feed type (e.g. layer mash)':'Name of item')}<div class="two"><div>${field('qty','Quantity bought','number')}</div><div>${select('unit','Unit',c[3],c[3][0])}</div></div>${field('price','Price per unit','number')}`;
   if(k==='labour') h+=`<div class="two"><div>${field('qty','Number of workers','number')}</div><div>${field('price','Pay per worker','number')}</div></div>${field('note','Work done (optional)')}`;
   if(k==='money') h+=`${field('item',c[3])}${field('amount','Amount paid','number')}`;
-  if(k==='birds') h+=`${select('why','What happened',[['died','Birds died'],['culled','Birds culled or sold'],['added','Birds added']],'died')}${field('qty','Number of birds','number')}${field('note','Note (optional)')}`;
+  if(k==='birds') h+=`${select('group','Which birds',GROUPS.map(n=>[n,'Chicken '+n]),1)}${select('why','What happened',[['died','Birds died'],['culled','Birds culled or sold'],['added','Birds added']],'died')}${field('qty','Number of birds','number')}${field('note','Note (optional)')}`;
   return `<form id="entry" class="card" novalidate><h2 style="margin-top:0">${c[1]}</h2>${h}<p class="sub" id="total" aria-live="polite"></p><button class="wide" ${canSave()?'':'disabled'}>Save ${c[1].toLowerCase()}</button></form>`;
 }
 
 function calc(){
+  if($('btotal')){const v=GROUPS.map(n=>$('birds'+n).value);$('btotal').textContent='Total: '+fmt(v.some(x=>x!=='')?v.reduce((t,x)=>t+Number(x),0):cfg.birds)+' birds'}
   const c=cat(pick),el=$('total');if(!el||tab!=='add'&&tab!=='today')return;
   if(c[2]==='eggs'){const t=k=>GROUPS.reduce((a,n)=>a+(+($(k+n)?.value||0)),0),col=t('c'),br=t('b');el.textContent=col||br?`Total: ${fmt(col)} collected, ${fmt(br)} broken`:'';return}
   const q=+($('qty')?.value||0),p=+($('price')?.value||0);
@@ -152,14 +154,14 @@ function build(c){
   if(k==='buy'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price per unit.';e.item=g('item');e.qty=n('qty');e.unit=g('unit');e.price=n('price');e.amount=e.qty*e.price}
   if(k==='labour'){if(n('qty')<=0||n('price')<=0)return 'Enter the workers and the pay.';e.qty=n('qty');e.price=n('price');e.amount=e.qty*e.price;e.note=g('note')}
   if(k==='money'){if(n('amount')<=0)return 'Enter the amount paid.';e.item=g('item');e.amount=n('amount')}
-  if(k==='birds'){if(n('qty')<=0)return 'Enter the number of birds.';e.why=g('why');e.change=(e.why==='added'?1:-1)*n('qty');e.note=g('note')}
+  if(k==='birds'){if(n('qty')<=0)return 'Enter the number of birds.';e.g=n('group');e.why=g('why');e.change=(e.why==='added'?1:-1)*n('qty');e.note=g('note')}
   return e;
 }
 
 function describe(e){
   if(e.type==='eggs'){const t=`${fmt(e.collected)} collected, ${fmt(e.broken)} broken`;return e.c1===undefined?t:GROUPS.map(n=>`Chicken ${n}: ${fmt(e['c'+n])} (${fmt(e['b'+n])} broken)`).join(', ')+`. Total: ${t}`}
   if(e.type==='sale')return `${fmt(e.qty)} ${e.per==='tray'?'trays':'eggs'} at ${money(e.price)}${e.note?', '+e.note:''}`;
-  if(e.type==='birds')return `${e.why} ${fmt(Math.abs(e.change))}${e.note?', '+e.note:''}`;
+  if(e.type==='birds')return `${e.g?'Chicken '+e.g+', ':''}${e.why} ${fmt(Math.abs(e.change))}${e.note?', '+e.note:''}`;
   if(e.type==='labour')return `${fmt(e.qty)} workers at ${money(e.price)}${e.note?', '+e.note:''}`;
   return [e.item,e.qty?`${fmt(e.qty)} ${e.unit}`:''].filter(Boolean).join(', ');
 }
@@ -228,8 +230,8 @@ const views={
   <button class="wide" ${canSave()?'':'disabled'}>Save asset</button></form>
   <h2>Register</h2><div class="card">${live.length?live.map(a=>`<div class="row"><div><strong>${esc(a.name)}</strong><div class="sub">${fmt(a.qty)} × ${money(a.price)}, ${esc(a.date)}, ${esc(a.cond)}</div></div><button class="del" data-asset="${a.id}">Remove</button></div>`).join(''):'<p class="sub">No assets yet.</p>'}</div>`;
  },
- setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2>${field('birds','Starting number of birds','number',cfg.birds)}${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('tray','Eggs in one tray','number',cfg.tray)}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
-  <div class="card"><p class="sub">Birds now: ${fmt(birdsNow())}. Record deaths or new birds under Add, not by changing the starting number.</p></div>
+ setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2><h2>Number of birds</h2><div class="two">${GROUPS.map(n=>`<div>${field('birds'+n,'Chicken '+n,'number',cfg['b'+n]??'')}</div>`).join('')}</div><p class="sub" id="btotal" aria-live="polite"></p>${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('tray','Eggs in one tray','number',cfg.tray)}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
+  <div class="card"><p class="sub">Birds now: ${cfg.b1===undefined?'':GROUPS.map(n=>`Chicken ${n}: ${fmt(groupNow(n))}, `).join('')}total: ${fmt(birdsNow())}. Record deaths or new birds under Add, not by changing the starting numbers.</p></div>
   <div class="card"><h2 style="margin-top:0">Backup</h2><p class="sub">Records are kept only on this phone. Save a backup to Files or send it to yourself every week.</p><button class="wide" id="backup">Save a backup</button><label for="restore">Restore from a backup file</label><input id="restore" type="file" accept=".json,application/json"></div>
   <div class="card"><h2 style="margin-top:0">Start again</h2><p class="sub">Erases all records and assets on this phone. Farm settings stay. This cannot be undone without a backup.</p><button class="wide ghost bad" id="erase">Erase all records</button></div>`}
 };
@@ -274,7 +276,7 @@ document.addEventListener('submit',async ev=>{
   let job;
   if(id==='entry'){const e=build(cat(pick));if(typeof e==='string')return toast(e);job=()=>saveEntry(uid(),e)}
   if(id==='asset'){const a={name:v('aname'),qty:+v('aqty'),price:+v('aprice')||0,date:v('adate'),cond:v('acond')};if(!a.name||!(a.qty>0))return toast('Enter the asset name and how many.');job=()=>db.collection('assets').add(a)}
-  if(id==='settings'){const c={birds:+v('birds')||0,currency:v('currency').slice(0,6),tray:+v('tray')||30};job=()=>db.doc('config/main').set(c)}
+  if(id==='settings'){const g=GROUPS.map(n=>v('birds'+n));if(g.some(x=>x!=='')&&g.some(x=>x===''||+x<0))return toast('Enter the number of birds for both Chicken 1 and Chicken 2.');const c={...(g[0]===''?{birds:cfg.birds}:{b1:+g[0],b2:+g[1],birds:+g[0]+ +g[1]}),currency:v('currency').slice(0,6),tray:+v('tray')||30};job=()=>db.doc('config/main').set(c)}
   busy=true;$('status').textContent='Saving…';
   const slow=setTimeout(()=>$('status').textContent='Still saving. Keep this page open until you have a connection.',8000);
   try{await job();for(const k in draft)delete draft[k];document.activeElement?.blur();render();toast('Saved')}

@@ -104,7 +104,7 @@ const CATS=[
  ['salary','Employee salary','money','Employee name'],['transport','Transport','money','Trip or purpose'],
  ['electric','Electricity bill','money','Note'],['water','Water bill','money','Note'],
  ['rent','House rent','money','Note'],['birds','Birds lost or added','birds'],['other','Other cost','money','What was it for?']];
-const cat=id=>id==='pay'?['pay','Cash collected','pay']:CATS.find(c=>c[0]===id)||[id,id];
+const cat=id=>id==='pay'?['pay','Cash collected','pay']:id==='spay'?['spay','Feed credit paid','spay']:CATS.find(c=>c[0]===id)||[id,id];
 const GROUPS=[1,2];
 const COSTS=['feed','med','supply','labour','salary','transport','electric','water','rent','other'];
 
@@ -146,8 +146,10 @@ function formFor(c){
   <h2>Customer</h2><p class="sub">Name and phone are needed for credit.</p>${field('cname','Customer or business name','text','','list="customers" autocomplete="off"')}<datalist id="customers">${[...new Set(of(all(),'sale').map(e=>e.cname).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   ${field('cphone','Phone number','tel')}<div class="two"><div>${field('carea','Location (area)')}</div><div>${field('ccity','City','text','AA')}</div></div>`;
   if(k==='buy') h+=`${field('item',c[0]==='feed'?'Feed type (e.g. layer mash)':'Name of item')}<div class="two"><div>${field('qty','Quantity bought','number')}</div><div>${select('unit','Unit',c[3],c[3][0])}</div></div>${field('price','Price per unit','number')}`;
+  if(c[0]==='feed') h+=`${select('paid','Payment',[['cash','Upfront cash'],['credit','Credit']],'cash')}${field('supplier','Supplier name (needed for credit)','text','','list="suppliers" autocomplete="off"')}<datalist id="suppliers">${[...new Set(of(all(),'feed').map(e=>e.supplier).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${field('sphone','Supplier phone (optional)','tel')}`;
   if(k==='labour') h+=`<div class="two"><div>${field('qty','Number of workers','number')}</div><div>${field('price','Pay per worker','number')}</div></div>${field('note','Work done (optional)')}`;
   if(k==='money') h+=`${field('item',c[3])}${field('amount','Amount paid','number')}`;
+  if(k==='spay') h+=field('amount','Amount paid to '+esc(editing?.old.supplier),'number');
   if(k==='pay') h+=field('amount','Amount received from '+esc(editing?.old.cname),'number');
   if(k==='birds') h+=`${select('group','Which birds',GROUPS.map(n=>[n,'Chicken '+n]),1)}${select('why','What happened',[['died','Birds died'],['culled','Birds culled or sold'],['added','Birds added']],'died')}${field('qty','Number of birds','number')}${field('note','Note (optional)')}`;
   return `<form id="entry" class="card" novalidate><h2 style="margin-top:0">${c[1]}</h2>${h}<p class="sub" id="total" aria-live="polite"></p><button class="wide" ${canSave()?'':'disabled'}>${editing?'Save changes':'Save '+c[1].toLowerCase()}</button>${editing?'<button type="button" class="wide ghost" id="cancel">Cancel</button>':''}</form>`;
@@ -171,10 +173,11 @@ function build(c){
     const old=of(all(),'sale').filter(x=>x.cname&&x.cname.toLowerCase()===e.cname.toLowerCase()&&(!e.cphone||x.cphone===e.cphone)).pop();
     if(old){e.cphone||=old.cphone;e.carea||=old.carea}
     if(e.pay==='credit'&&(!e.cname||!e.cphone))return 'Enter the customer name and phone number for credit.'}
-  if(k==='buy'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price per unit.';e.item=g('item');e.qty=n('qty');e.unit=g('unit');e.price=n('price');e.amount=e.qty*e.price}
+  if(k==='buy'){if(n('qty')<=0||n('price')<=0)return 'Enter the quantity and the price per unit.';e.item=g('item');e.qty=n('qty');e.unit=g('unit');e.price=n('price');e.amount=e.qty*e.price;if(c[0]==='feed'){e.pay=g('paid');e.supplier=g('supplier');e.sphone=g('sphone');if(e.pay==='credit'&&!e.supplier)return 'Enter the supplier name for credit.'}}
   if(k==='labour'){if(n('qty')<=0||n('price')<=0)return 'Enter the workers and the pay.';e.qty=n('qty');e.price=n('price');e.amount=e.qty*e.price;e.note=g('note')}
   if(k==='money'){if(n('amount')<=0)return 'Enter the amount paid.';e.item=g('item');e.amount=n('amount')}
   if(k==='pay'){if(n('amount')<=0)return 'Enter the amount received.';e.amount=n('amount');e.key=editing.old.key;e.cname=editing.old.cname}
+  if(k==='spay'){if(n('amount')<=0)return 'Enter the amount paid.';e.amount=n('amount');e.key=editing.old.key;e.supplier=editing.old.supplier}
   if(k==='birds'){if(n('qty')<=0)return 'Enter the number of birds.';e.g=n('group');e.why=g('why');e.change=(e.why==='added'?1:-1)*n('qty');e.note=g('note')}
   return e;
 }
@@ -183,6 +186,8 @@ function describe(e){
   if(e.type==='eggs'){const t=`${fmt(e.collected)} collected, ${fmt(e.broken)} broken`;return e.c1===undefined?t:GROUPS.map(n=>`Chicken ${n}: ${fmt(e['c'+n])} (${fmt(e['b'+n])} broken)`).join(', ')+`. Total: ${t}`}
   if(e.type==='sale')return `${fmt(e.qty)} ${e.per==='tray'?`trays (${fmt(e.eggs)} eggs)`:'eggs'} at ${money(e.price)} per ${e.pfor||e.per}, ${e.pay==='credit'?'credit':'cash'}${e.cname?', '+[e.cname,e.cphone,place(e)].filter(Boolean).join(', '):''}${e.note?', '+e.note:''}`;
   if(e.type==='pay')return 'from '+e.cname;
+  if(e.type==='spay')return 'to '+e.supplier;
+  if(e.type==='feed')return [e.item,`${fmt(e.qty)} ${e.unit}`,e.pay==='credit'?'credit':'cash',e.supplier].filter(Boolean).join(', ');
   if(e.type==='birds')return `${e.g?'Chicken '+e.g+', ':''}${e.why} ${fmt(Math.abs(e.change))}${e.note?', '+e.note:''}`;
   if(e.type==='labour')return `${fmt(e.qty)} workers at ${money(e.price)}${e.note?', '+e.note:''}`;
   return [e.item,e.qty?`${fmt(e.qty)} ${e.unit}`:''].filter(Boolean).join(', ');
@@ -233,7 +238,21 @@ function debtors(){
   for(const e of of(all(),'pay'))if(c[e.key])c[e.key].owed-=e.amount;
   return Object.values(c).filter(x=>x.owed>0.005).sort((a,b)=>b.owed-a.owed);
 }
-const cashOnHand=()=>{const a=all();return (cfg.cash||0)+sum(of(a,'sale').filter(e=>e.pay!=='credit'),'amount')+sum(of(a,'pay'),'amount')-sum(a.filter(e=>COSTS.includes(e.type)),'amount')};
+const supKey=e=>(e.supplier||'').trim().toLowerCase();
+function creditors(){
+  const c={};
+  for(const e of all().sort((a,b)=>a.date.localeCompare(b.date)))
+    if(e.type==='feed'&&e.pay==='credit'){const x=c[supKey(e)]??={key:supKey(e),owed:0};x.supplier=e.supplier;x.sphone=e.sphone||x.sphone;x.owed+=e.amount;x.since??=e.date}
+  for(const e of of(all(),'spay'))if(c[e.key])c[e.key].owed-=e.amount;
+  return Object.values(c).filter(x=>x.owed>0.005).sort((a,b)=>b.owed-a.owed);
+}
+let paysup='';
+function suppliers(){
+  const l=creditors();
+  return `<h2>What you owe for feed</h2><div class="card">${l.length?l.map((x,i)=>`<div class="owe"><div class="row"><div><strong>${esc(x.supplier)}</strong><div class="sub">${x.sphone?esc(x.sphone)+' · ':''}since ${short(x.since)}</div></div><b>${money(x.owed)}</b></div>
+   ${paysup===x.key?field('supamt','Amount paid','number',Math.round(x.owed*100)/100)+`<button type="button" class="wide" data-spaid="${i}">Confirm cash paid</button>`:`<button type="button" class="wide ghost" data-spay="${i}">Cash paid</button>`}</div>`).join(''):'<p class="sub">You owe nothing for feed.</p>'}</div>`;
+}
+const cashOnHand=()=>{const a=all();return (cfg.cash||0)+sum(of(a,'sale').filter(e=>e.pay!=='credit'),'amount')+sum(of(a,'pay'),'amount')-sum(a.filter(e=>COSTS.includes(e.type)&&e.pay!=='credit'),'amount')-sum(of(a,'spay'),'amount')};
 const place=e=>[e.carea,e.ccity].filter(Boolean).join(', ');
 let paying='',editing=null;
 function owing(){
@@ -255,11 +274,12 @@ const views={
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Broken eggs</span><b>${fmt(sum(of(all(),'eggs'),'broken'))}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(of(t,'sale'),'amount'))}</b></div>
+   <div class="row"><span>Owed for feed</span><b>${money(sum(creditors(),'owed'))}</b></div>
    <div class="row"><span>Spent today</span><b>${money(sum(t.filter(e=>COSTS.includes(e.type)),'amount'))}</b></div></div>
    <div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
    <h2>Today's records</h2><div class="card">${rows(t)}</div>`;
  },
- add(){if(editing)return formFor(cat(pick));return `<div class="cats">${CATS.map(c=>`<button type="button" data-pick="${c[0]}" aria-pressed="${c[0]===pick}">${c[1]}</button>`).join('')}</div>${formFor(cat(pick))}`},
+ add(){if(editing)return formFor(cat(pick));const list=pick==='feed'?suppliers():'';return `<div class="cats">${CATS.map(c=>`<button type="button" data-pick="${c[0]}" aria-pressed="${c[0]===pick}">${c[1]}</button>`).join('')}</div>${formFor(cat(pick))}${list}`},
  month(){
   const m=all().filter(e=>e.date.startsWith(month)),inc=sum(of(m,'sale'),'amount'),out=sum(m.filter(e=>COSTS.includes(e.type)),'amount');
   const col=sum(of(m,'eggs'),'collected'),br=sum(of(m,'eggs'),'broken');
@@ -306,11 +326,11 @@ function startEdit(id){
   const v={date:e.date};
   if(k==='eggs')for(const n of GROUPS){v['c'+n]=e.c1===undefined?(n===1?e.collected:0):e['c'+n];v['b'+n]=e.c1===undefined?(n===1?e.broken:0):e['b'+n]}
   if(k==='sale')Object.assign(v,{qty:e.qty,per:e.per,price:e.price,pfor:e.pfor||e.per,paid:e.pay||'cash',cname:e.cname,cphone:e.cphone,carea:e.carea,ccity:e.ccity});
-  if(k==='buy')Object.assign(v,{item:e.item,qty:e.qty,unit:e.unit,price:e.price});
+  if(k==='buy')Object.assign(v,{item:e.item,qty:e.qty,unit:e.unit,price:e.price,paid:e.pay||'cash',supplier:e.supplier,sphone:e.sphone});
   if(k==='labour')Object.assign(v,{qty:e.qty,price:e.price,note:e.note});
   if(k==='money')Object.assign(v,{item:e.item,amount:e.amount});
   if(k==='birds')Object.assign(v,{group:e.g||1,why:e.why,qty:Math.abs(e.change),note:e.note});
-  if(k==='pay')v.amount=e.amount;
+  if(k==='pay'||k==='spay')v.amount=e.amount;
   for(const key in v)draft[key]=String(v[key]??'');
   render();
 }
@@ -318,6 +338,10 @@ function startEdit(id){
 function clash(n){
   const {id,old}=editing,a=all(),others=key=>a.filter(x=>x.id!==id&&x.type==='sale'&&x.pay==='credit'&&custKey(x)===key);
   if(old.type==='pay'){const room=sum(others(old.key),'amount')-sum(of(a,'pay').filter(p=>p.id!==id&&p.key===old.key),'amount');return n.amount>room+0.005?'This customer only owed '+money(room)+'.':''}
+  const feeds=key=>a.filter(x=>x.id!==id&&x.type==='feed'&&x.pay==='credit'&&supKey(x)===key),spent=key=>sum(of(a,'spay').filter(p=>p.id!==id&&p.key===key),'amount');
+  if(old.type==='spay'){const room=sum(feeds(old.key),'amount')-spent(old.key);return n.amount>room+0.005?'You only owed '+money(room)+'.':''}
+  if(old.type==='feed'&&old.pay==='credit'){const key=supKey(old),rest=feeds(key),mine=n.pay==='credit'&&(supKey(n)===key||!rest.length)?n.amount:0;
+    return sum(rest,'amount')+mine+0.005<spent(key)?'You have already paid more than this against the credit. Delete the feed credit paid record first.':''}
   if(old.type!=='sale'||old.pay!=='credit')return '';
   const key=custKey(old),rest=others(key),paid=sum(of(a,'pay').filter(p=>p.key===key),'amount');
   const mine=n.pay==='credit'&&(custKey(n)===key||!rest.length)?n.amount:0;
@@ -327,6 +351,11 @@ async function saveEdit(n){
   const {id,old}=editing;
   if(n.date.slice(0,7)!==old.date.slice(0,7))await db.doc('months/'+old.date.slice(0,7)).update({entries:{[id]:{gone:true}}});
   await saveEntry(id,{...n,gone:false});
+  if(old.type==='feed'&&old.pay==='credit'){
+    const key=supKey(old),a=all();
+    if(supKey(n)!==key&&!a.some(x=>x.type==='feed'&&x.pay==='credit'&&supKey(x)===key))
+      for(const p of of(a,'spay').filter(p=>p.key===key))await saveEntry(p.id,{type:'spay',date:p.date,key:supKey(n),supplier:n.supplier,amount:p.amount});
+  }
   // keep payments linked when a credit customer's name or phone is corrected
   if(old.type==='sale'&&old.pay==='credit'){
     const key=custKey(old),a=all();
@@ -334,7 +363,7 @@ async function saveEdit(n){
       for(const p of of(a,'pay').filter(p=>p.key===key))await saveEntry(p.id,{type:'pay',date:p.date,key:custKey(n),cname:n.cname,amount:p.amount});
   }
 }
-function go(t){editing=null;tab=t;for(const k in draft)delete draft[k];document.activeElement?.blur();render();scrollTo(0,0)}
+function go(t){editing=null;paysup='';tab=t;for(const k in draft)delete draft[k];document.activeElement?.blur();render();scrollTo(0,0)}
 
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='month'){if(t.value){month=t.value;t.blur();render()}return}draft[t.id]=t.value;calc()});
 document.addEventListener('click',async ev=>{
@@ -346,6 +375,14 @@ document.addEventListener('click',async ev=>{
   if(d.edit)return startEdit(d.edit);
   if(b.id==='cancel')return go(editing.back);
   if(d.kind){kind=d.kind;paying='';return render()}
+  if(d.spay){paysup=creditors()[d.spay].key;delete draft.supamt;return render()}
+  if(d.spaid){
+    const x=creditors()[d.spaid],amt=Math.round(Number($('supamt').value)*100)/100;
+    if(!(amt>0)||amt>x.owed+0.005)return toast('Enter an amount up to '+money(x.owed)+'.');
+    try{await saveEntry(uid(),{type:'spay',date:today(),key:x.key,supplier:x.supplier,amount:amt});paysup='';delete draft.supamt;document.activeElement?.blur();render();toast('Payment saved')}
+    catch(e){toast('Not saved. Your phone may be out of storage.')}
+    return;
+  }
   if(d.pay){paying=debtors()[d.pay].key;delete draft.payamt;return render()}
   if(d.paid){
     const x=debtors()[d.paid],amt=Math.round(Number($('payamt').value)*100)/100;

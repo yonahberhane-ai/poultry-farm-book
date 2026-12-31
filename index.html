@@ -37,6 +37,12 @@ h2{font:800 19px var(--display);margin:22px 0 8px}
 .owe .row{border:0}
 .owe .wide{margin-top:6px}
 button.del.edit{color:var(--ink)}
+.alert{background:var(--bad);color:var(--bg);font-weight:700;border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.pies{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;margin:8px 0}
+.pies svg{display:block;width:100%;max-width:140px;margin:0 auto 6px}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--yolk)}
+.key.dark{background:#7a5a10}
+.up{color:#2f8f66}
 .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0;text-align:center}
 .cal button{background:none;color:var(--ink);padding:10px 0;border-radius:0;font-weight:600}
@@ -227,7 +233,7 @@ function history(){
   return seg('kind',kind,[['collected','Eggs collected'],['sold','Eggs sold']],'What to show')
     +seg('period',period,[['day','Daily'],['week','Weekly'],['month','Monthly']],'Period')
     +`<button type="button" class="date" id="datebtn" aria-expanded="${calOpen}">${period==='day'?short(from):short(from)+' - '+short(to)}</button>`
-    +(calOpen?calendar():'')+`<div class="card">${body}</div>`;
+    +(calOpen?calendar():'')+`<div class="card">${body}</div>`+compare();
 }
 const custKey=e=>(e.cname||'').trim().toLowerCase()+'|'+(e.cphone||'').replace(/\D/g,'');
 function debtors(){
@@ -260,6 +266,45 @@ function owing(){
   return `<h2>Who owes you</h2><div class="card">${l.length?l.map((x,i)=>`<div class="owe"><div class="row"><div><strong>${esc(x.cname)}</strong><div class="sub">${esc(x.cphone)} · ${esc(place(x))}<br>${fmt(x.eggs)} eggs on credit since ${short(x.since)}</div></div><b>${money(x.owed)}</b></div>
    ${paying===x.key?field('payamt','Amount received','number',Math.round(x.owed*100)/100)+`<button class="wide" data-paid="${i}">Confirm cash collected</button>`:`<button class="wide ghost" data-pay="${i}">Cash collected</button>`}</div>`).join(''):'<p class="sub">No one owes you money.</p>'}</div>`;
 }
+const addDays=(iso,n)=>{const d=dayOf(iso);d.setDate(d.getDate()+n);return isoOf(d)};
+// feed: stock counted by the user, plus purchases, less the daily ration
+const RATION=[{from:'',r1:110,r2:100}];
+const rationOn=date=>(cfg.rations||RATION).filter(r=>r.from<=date).pop()||RATION[0];
+const kgOf=e=>e.qty*(e.unit==='kg'?1:e.unit==='quintal'?100:cfg.bag||0);
+const madeAt=id=>parseInt(id.slice(0,-5),36);
+function feed(){
+  const now=today(),r=rationOn(now),daily=r.r1+r.r2;
+  if(cfg.feedKg===undefined)return {daily};
+  let left=cfg.feedKg,noWeight=false;
+  for(const e of of(all(),'feed'))if(e.date<=now&&(e.date>cfg.feedDate||(e.date===cfg.feedDate&&madeAt(e.id)>cfg.feedAt))){left+=kgOf(e);if(e.unit==='bag'&&!cfg.bag)noWeight=true}
+  for(let d=addDays(cfg.feedDate,1);d<=now;d=addDays(d,1)){const x=rationOn(d);left=Math.max(0,left-x.r1-x.r2)}
+  return {daily,left,days:daily?Math.floor(left/daily):null,noWeight};
+}
+function feedCard(){
+  const f=feed(),low=f.days!==undefined&&f.days!==null&&f.days<7;
+  return `<h2>Feed</h2><div class="card">${f.left===undefined?'<p class="sub">To see the feed left, enter the feed in store under Setup.</p>':`<div class="row"><span>Feed left</span><b class="${low?'bad':''}">${fmt(f.left)} kg</b></div><div class="row"><span>Days remaining</span><b class="${low?'bad':''}">${f.days??'-'}</b></div>`}
+  <div class="row"><span>Eaten each day</span><b>${fmt(f.daily)} kg</b></div>${f.noWeight?'<p class="sub bad">Enter the weight of one bag under Setup to count bags.</p>':''}</div>`;
+}
+const feedAlert=()=>{const f=feed();return f.days!==undefined&&f.days!==null&&f.days<7?`<div class="alert" role="alert">Feed is running low. ${fmt(f.left)} kg left, enough for ${f.days} ${f.days===1?'day':'days'}.</div>`:''};
+// pie charts: collected against sold, this period beside the one before
+function compare(){
+  const [from,to]=range(),now=today();
+  let pFrom,pTo;
+  if(period==='month'){const d=dayOf(from);pFrom=isoOf(new Date(d.getFullYear(),d.getMonth()-1,1));pTo=isoOf(new Date(d.getFullYear(),d.getMonth(),0))}
+  else{const n=period==='week'?7:1;pFrom=addDays(from,-n);pTo=addDays(to,-n)}
+  let end=to;
+  if(period!=='day'&&from<=now&&now<to){end=now;const same=addDays(pFrom,Math.round((dayOf(now)-dayOf(from))/864e5));if(same<pTo)pTo=same}
+  const count=(a,b)=>{const l=all().filter(e=>e.date>=a&&e.date<=b);return {c:sum(of(l,'eggs'),'collected'),v:sum(of(l,'sale'),'eggs')}};
+  const cur=count(from,end),old=count(pFrom,pTo);
+  const pie=(x,a,b)=>{
+    const t=x.c+x.v,f=t?x.c/t:0,an=2*Math.PI*f;
+    const shape=!t?'<circle cx="60" cy="60" r="55" fill="var(--line)"/>':`<circle cx="60" cy="60" r="55" fill="${f===1?'var(--yolk)':'#7a5a10'}"/>`+(f>0&&f<1?`<path d="M60 60V5A55 55 0 ${f>.5?1:0} 1 ${60+55*Math.sin(an)} ${60-55*Math.cos(an)}Z" fill="var(--yolk)"/>`:'');
+    return `<div><svg viewBox="0 0 120 120" role="img" aria-label="Collected ${x.c}, sold ${x.v}">${shape}</svg><strong>${a===b?short(a):short(a)+'<br>to '+short(b)}</strong><div class="sub">Collected ${fmt(x.c)}<br>Sold ${fmt(x.v)}</div></div>`};
+  const change=(label,a,b)=>{const p=b?(a-b)/b*100:null;
+    return `<div class="row"><span>${label}</span><b class="${p===null||!p?'':p<0?'bad':'up'}">${p===null?'No earlier figure':p===0?'No change':(p<0?'▼ ':'▲ ')+Math.abs(p).toFixed(1)+'%'}</b></div>`};
+  return `<div class="card"><strong>Compared with the ${period==='day'?'day':period} before</strong><p class="sub"><i class="key"></i> Collected &nbsp; <i class="key dark"></i> Sold</p>
+   <div class="pies">${pie(old,pFrom,pTo)}${pie(cur,from,end)}</div>${change('Eggs collected',cur.c,old.c)}${change('Eggs sold',cur.v,old.v)}</div>`;
+}
 const rows=list=>list.length?list.map(e=>`<div class="row"><div><strong>${cat(e.type)[1]}</strong><div class="sub">${e.date} · ${esc(describe(e))}</div></div><div style="text-align:right">${e.amount?`<b class="${e.type==='sale'||e.type==='pay'?'good':''}">${money(e.amount)}</b><br>`:''}<button class="del edit" data-edit="${e.id}">Edit</button> <button class="del" data-del="${e.id}" data-date="${e.date}">Delete</button></div></div>`).join(''):'<p class="sub">Nothing recorded yet.</p>';
 
 const views={
@@ -267,17 +312,17 @@ const views={
   const d=today(),t=all().filter(e=>e.date===d),col=sum(of(t,'eggs'),'collected'),br=sum(of(t,'eggs'),'broken'),b=birdsNow();
   const rate=b>0?col/b*100:0;
   if(kind==='sold'){const st=t.filter(e=>e.type==='sale'),[from,to]=range(),chosen=all().filter(e=>(e.type==='sale'||e.type==='pay')&&e.date>=from&&e.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
-    return `${history()}<h2>Sales for ${from===to?short(from):short(from)+' - '+short(to)}</h2><div class="card">${rows(chosen)}</div><div class="card"><div class="row"><span>Cash on hand</span><b>${money(cashOnHand())}</b></div><div class="row"><span>Credit owed to you</span><b>${money(sum(debtors(),'owed'))}</b></div><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
+    return `${feedAlert()}${history()}<h2>Sales for ${from===to?short(from):short(from)+' - '+short(to)}</h2><div class="card">${rows(chosen)}</div><div class="card"><div class="row"><span>Cash on hand</span><b>${money(cashOnHand())}</b></div><div class="row"><span>Credit owed to you</span><b>${money(sum(debtors(),'owed'))}</b></div><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(st,'amount'))}</b></div></div>${owing()}
    <button class="wide" data-go="sale">Record a sale</button>`}
-  return `${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
+  return `${feedAlert()}${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
    <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p>${groupRows(t)}</div>
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Broken eggs</span><b>${fmt(sum(of(all(),'eggs'),'broken'))}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(of(t,'sale'),'amount'))}</b></div>
    <div class="row"><span>Owed for feed</span><b>${money(sum(creditors(),'owed'))}</b></div>
    <div class="row"><span>Spent today</span><b>${money(sum(t.filter(e=>COSTS.includes(e.type)),'amount'))}</b></div></div>
-   <div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
+   ${feedCard()}<div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
    <h2>Today's records</h2><div class="card">${rows(t)}</div>`;
  },
  add(){if(editing)return formFor(cat(pick));const list=pick==='feed'?suppliers():'';return `<div class="cats">${CATS.map(c=>`<button type="button" data-pick="${c[0]}" aria-pressed="${c[0]===pick}">${c[1]}</button>`).join('')}</div>${formFor(cat(pick))}${list}`},
@@ -306,7 +351,7 @@ const views={
   <button class="wide" ${canSave()?'':'disabled'}>Save asset</button></form>
   <h2>Register</h2><div class="card">${live.length?live.map(a=>`<div class="row"><div><strong>${esc(a.name)}</strong><div class="sub">${fmt(a.qty)} × ${money(a.price)}, ${esc(a.date)}, ${esc(a.cond)}</div></div><button class="del" data-asset="${a.id}">Remove</button></div>`).join(''):'<p class="sub">No assets yet.</p>'}</div>`;
  },
- setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2><h2>Number of birds</h2><div class="two">${GROUPS.map(n=>`<div>${field('birds'+n,'Chicken '+n,'number',cfg['b'+n]??'')}</div>`).join('')}</div><div class="total"><span>Total birds</span><output class="big" id="btotal"></output></div>${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('opening','Starting cash on hand','number',cfg.cash??'')}${field('tray','Eggs in one tray','number',cfg.tray)}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
+ setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2><h2>Number of birds</h2><div class="two">${GROUPS.map(n=>`<div>${field('birds'+n,'Chicken '+n,'number',cfg['b'+n]??'')}</div>`).join('')}</div><div class="total"><span>Total birds</span><output class="big" id="btotal"></output></div>${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('opening','Starting cash on hand','number',cfg.cash??'')}${field('tray','Eggs in one tray','number',cfg.tray)}<h2>Feed</h2><div class="two">${GROUPS.map(n=>`<div>${field('ration'+n,'Chicken '+n+', kg a day','number',rationOn(today())['r'+n])}</div>`).join('')}</div>${field('feedkg','Feed in store now, in kg'+(feed().left===undefined?'':' (app shows '+fmt(feed().left)+')'),'number','','placeholder="Fill in only to set or correct"')}${field('bag','Weight of one bag in kg (if you buy bags)','number',cfg.bag??'')}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
   <div class="card"><p class="sub">Birds now: ${cfg.b1===undefined?'':GROUPS.map(n=>`Chicken ${n}: ${fmt(groupNow(n))}, `).join('')}total: ${fmt(birdsNow())}. Record deaths or new birds under Add, not by changing the starting numbers.</p></div>
   <div class="card"><h2 style="margin-top:0">Backup</h2><p class="sub">Records are kept only on this phone. Save a backup to Files or send it to yourself every week.</p><button class="wide" id="backup">Save a backup</button><label for="restore">Restore from a backup file</label><input id="restore" type="file" accept=".json,application/json"></div>
   <div class="card"><h2 style="margin-top:0">Start again</h2><p class="sub">Erases all records and assets on this phone. Farm settings stay. This cannot be undone without a backup.</p><button class="wide ghost bad" id="erase">Erase all records</button></div>`}
@@ -416,7 +461,12 @@ document.addEventListener('submit',async ev=>{
   let job;
   if(id==='entry'){const e=build(cat(pick));if(typeof e==='string')return toast(e);if(editing){const why=clash(e);if(why)return toast(why);job=async()=>{await saveEdit(e);tab=editing.back;editing=null}}else job=()=>saveEntry(uid(),e)}
   if(id==='asset'){const a={name:v('aname'),qty:+v('aqty'),price:+v('aprice')||0,date:v('adate'),cond:v('acond')};if(!a.name||!(a.qty>0))return toast('Enter the asset name and how many.');job=()=>db.collection('assets').add(a)}
-  if(id==='settings'){const g=GROUPS.map(n=>v('birds'+n));if(g.some(x=>x!=='')&&g.some(x=>x===''||+x<0))return toast('Enter the number of birds for both Chicken 1 and Chicken 2.');const c={...(g[0]===''?{birds:cfg.birds}:{b1:+g[0],b2:+g[1],birds:+g[0]+ +g[1]}),currency:v('currency').slice(0,6),cash:+v('opening')||0,tray:+v('tray')||30};job=()=>db.doc('config/main').set(c)}
+  if(id==='settings'){const g=GROUPS.map(n=>v('birds'+n));if(g.some(x=>x!=='')&&g.some(x=>x===''||+x<0))return toast('Enter the number of birds for both Chicken 1 and Chicken 2.');const c={...(g[0]===''?{birds:cfg.birds}:{b1:+g[0],b2:+g[1],birds:+g[0]+ +g[1]}),currency:v('currency').slice(0,6),cash:+v('opening')||0,tray:+v('tray')||30};const now=rationOn(today()),r1=+v('ration1'),r2=+v('ration2'),kg=v('feedkg');
+    if(!(r1>=0&&r2>=0)||(kg!==''&&!(+kg>=0))||!(+v('bag')>=0))return toast('Feed figures cannot be below zero.');
+    const full={...store.config.main,...c,bag:+v('bag')||0};
+    if(r1!==now.r1||r2!==now.r2)full.rations=[...(cfg.rations||RATION).filter(x=>x.from<today()),{from:today(),r1,r2}];
+    if(kg!=='')Object.assign(full,{feedKg:+kg,feedDate:today(),feedAt:Date.now()});
+    job=()=>db.doc('config/main').set(full)}
   busy=true;$('status').textContent='Saving…';
   const slow=setTimeout(()=>$('status').textContent='Still saving. Keep this page open until you have a connection.',8000);
   try{await job();for(const k in draft)delete draft[k];document.activeElement?.blur();render();toast('Saved')}
@@ -444,7 +494,7 @@ document.addEventListener('click',e=>{if(e.target.closest('#backup'))give(`farm-
 document.addEventListener('click',e=>{
   const b=e.target.closest('#erase');if(!b)return;
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to erase everything';return}
-  try{commit(s=>{s.months={};s.assets={}});render();toast('All records erased')}catch(x){toast('Could not erase the records.')}
+  try{commit(s=>{s.months={};s.assets={};for(const k of ['feedKg','feedDate','feedAt'])delete s.config.main?.[k]});render();toast('All records erased')}catch(x){toast('Could not erase the records.')}
 });
 document.addEventListener('change',async e=>{
   if(e.target.id!=='restore'||!e.target.files[0])return;

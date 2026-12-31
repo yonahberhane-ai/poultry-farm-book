@@ -47,6 +47,10 @@ button.del.edit{color:var(--ink)}
 .feed.amber .sub,.feed.amber button.ghost{color:#17261f}
 .feed .row{border-color:#ffffff55}
 .feed.amber .row{border-color:#17261f33}
+dialog{border:0;border-radius:16px;padding:18px;width:min(92vw,400px);margin:auto;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+button.danger{background:#b3261e;color:#fff}
+dialog .two{gap:10px}
 .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0;text-align:center}
 .cal button{background:none;color:var(--ink);padding:10px 0;border-radius:0;font-weight:600}
@@ -97,6 +101,7 @@ input[type=file]{font-size:14px}
   <p id="status"></p>
   <div id="view"></div>
 </main>
+<dialog id="ask"></dialog>
 <div id="toast" role="status"></div>
 <nav id="tabs"></nav>
 <script>
@@ -132,7 +137,7 @@ const birdsNow=()=>cfg.birds+of(all(),'birds').reduce((t,e)=>t+Number(e.change||
 const groupNow=n=>(cfg['b'+n]||0)+of(all(),'birds').filter(e=>e.g===n).reduce((t,e)=>t+Number(e.change||0),0);
 const stock=()=>{const a=all();return sum(of(a,'eggs'),'collected')-sum(of(a,'eggs'),'broken')-sum(of(a,'sale'),'eggs')};
 
-function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+function toast(t){if($('ask').open&&$('askmsg')){$('askmsg').textContent=t;return}const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
 const canSave=()=>db&&ready.m&&ready.a&&ready.c;
 
 async function saveEntry(id,e){
@@ -372,6 +377,7 @@ const views={
  setup(){return `<form id="settings" class="card" novalidate><h2 style="margin-top:0">Farm settings</h2><h2>Number of birds</h2><div class="two">${GROUPS.map(n=>`<div>${field('birds'+n,'Chicken '+n,'number',cfg['b'+n]??'')}</div>`).join('')}</div><div class="total"><span>Total birds</span><output class="big" id="btotal"></output></div>${field('currency','Currency (e.g. ETB, SSP, USD)','text',cfg.currency)}${field('opening','Starting cash on hand','number',cfg.cash??'')}${field('tray','Eggs in one tray','number',cfg.tray)}<h2>Feed</h2><div class="two">${GROUPS.map(n=>`<div>${field('ration'+n,'Chicken '+n+', kg a day','number',rationOn(today())['r'+n])}</div>`).join('')}</div>${field('feedkg','Feed in store now, in kg'+(feed().left===undefined?'':' (app shows '+fmt(feed().left)+')'),'number','','placeholder="Fill in only to set or correct"')}${field('bag','Weight of one bag in kg (if you buy bags)','number',cfg.bag??'')}<button class="wide" ${canSave()?'':'disabled'}>Save settings</button></form>
   <div class="card"><p class="sub">Birds now: ${cfg.b1===undefined?'':GROUPS.map(n=>`Chicken ${n}: ${fmt(groupNow(n))}, `).join('')}total: ${fmt(birdsNow())}. Record deaths or new birds under Add, not by changing the starting numbers.</p></div>
   <div class="card"><h2 style="margin-top:0">Backup</h2><p class="sub">Records are kept only on this phone. Save a backup to Files or send it to yourself every week.</p><button class="wide" id="backup">Save a backup</button><label for="restore">Restore from a backup file</label><input id="restore" type="file" accept=".json,application/json"></div>
+  <div class="card" id="passbox"><h2 style="margin-top:0">Password</h2><p class="sub">Needed to erase all records.</p>${store.config.main?.pass?field('pwold','Old password','password'):''}${field('pw1',store.config.main?.pass?'New password':'Password','password')}${field('pw2','Type it again','password')}${field('pwr','Recovery word, if you forget the password'+(store.config.main?.pass?' (leave blank to keep)':''))}<button type="button" class="wide" id="savepass">Save password</button></div>
   <div class="card"><h2 style="margin-top:0">Start again</h2><p class="sub">Erases all records and assets on this phone. Farm settings stay. This cannot be undone without a backup.</p><button class="wide ghost bad" id="erase">Erase all records</button></div>`}
 };
 
@@ -509,18 +515,54 @@ async function give(filename,text,type){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=filename;a.click();
 }
 dl={save:({filename,data})=>give(filename,data,'text/csv')};
-document.addEventListener('click',e=>{if(e.target.closest('#backup'))give(`farm-backup-${today()}.json`,JSON.stringify(store),'application/json').catch(()=>{})});
-document.addEventListener('click',e=>{
-  const b=e.target.closest('#erase');if(!b)return;
-  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to erase everything';return}
-  try{commit(s=>{s.months={};s.assets={};for(const k of ['feedKg','feedDate','feedAt'])delete s.config.main?.[k]});render();toast('All records erased')}catch(x){toast('Could not erase the records.')}
+document.addEventListener('click',e=>{if(e.target.closest('#backup'))give(`farm-backup-${today()}.json`,JSON.stringify(store,(k,v)=>k==='pass'?undefined:v),'application/json').catch(()=>{})});
+// password guard for erasing everything. Only a salted hash is kept on the phone
+const hash=async(salt,text)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+text)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const word=t=>t.trim().toLowerCase();
+async function storePass(pass,recovery,keep){
+  const salt=uid(),r=recovery?await hash(salt,word(recovery)):keep;
+  const p={salt,hash:await hash(salt,pass),r,rsalt:recovery?salt:store.config.main?.pass?.rsalt};
+  commit(s=>{s.config.main={...s.config.main,pass:p}});
+}
+function ask(html){const d=$('ask');d.innerHTML=html+'<p id="askmsg" class="bad" role="alert"></p>';if(!d.open)d.showModal()}
+const askPassword=()=>ask(`<p><strong>Enter your password to erase</strong></p><label for="askpw">Password</label><input id="askpw" type="password" autocomplete="off"><button class="wide danger" id="doerase">Erase everything</button><button class="wide ghost" id="no">Cancel</button><button class="wide ghost" id="forgot">Forgot password?</button>`);
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const v=i=>$(i)?.value||'',p=store.config.main?.pass;
+  try{
+    if(b.id==='erase'){
+      if(!p){toast('Set a password first, in the Password box.');$('passbox').scrollIntoView({behavior:'smooth'});return}
+      ask(`<p><strong>Are you sure you want to erase everything?</strong></p><p class="sub">All records and assets will be removed from this phone.</p><div class="two"><button class="wide danger" id="yes">Yes</button><button class="wide ghost" id="no">No</button></div>`);
+    }
+    if(b.id==='no')$('ask').close();
+    if(b.id==='yes')askPassword();
+    if(b.id==='doerase'){
+      if(await hash(p.salt,v('askpw'))!==p.hash)return toast('Wrong password. Nothing was erased.');
+      commit(s=>{s.months={};s.assets={};for(const k of ['feedKg','feedDate','feedAt'])delete s.config.main?.[k]});
+      $('ask').close();render();toast('All records erased');
+    }
+    if(b.id==='forgot')ask(`<p><strong>Reset your password</strong></p><label for="askr">Recovery word</label><input id="askr" autocomplete="off"><label for="asknew">New password</label><input id="asknew" type="password" autocomplete="off"><button class="wide" id="doreset">Reset password</button><button class="wide ghost" id="no">Cancel</button>`);
+    if(b.id==='doreset'){
+      if(!p.r||await hash(p.rsalt,word(v('askr')))!==p.r)return toast('That recovery word is not right.');
+      if(v('asknew').length<4)return toast('Use at least 4 characters.');
+      await storePass(v('asknew'),v('askr'));$('ask').close();toast('Password reset. Tap Erase again if you still want to.');
+    }
+    if(b.id==='savepass'){
+      if(p&&await hash(p.salt,v('pwold'))!==p.hash)return toast('The old password is not right.');
+      if(v('pw1').length<4)return toast('Use at least 4 characters.');
+      if(v('pw1')!==v('pw2'))return toast('The two passwords do not match.');
+      if(!p&&!word(v('pwr')))return toast('Choose a recovery word.');
+      await storePass(v('pw1'),v('pwr'),p?.r);
+      for(const k of ['pwold','pw1','pw2','pwr'])delete draft[k];document.activeElement?.blur();render();toast('Password saved');
+    }
+  }catch(x){toast('That did not work. Try again.')}
 });
 document.addEventListener('change',async e=>{
   if(e.target.id!=='restore'||!e.target.files[0])return;
   try{
     const d=JSON.parse(await e.target.files[0].text());
     if(!d.months||!d.assets||!d.config)throw 0;
-    commit(s=>{merge(s.months,d.months);merge(s.assets,d.assets);merge(s.config,d.config)});
+    delete d.config.main?.pass;commit(s=>{merge(s.months,d.months);merge(s.assets,d.assets);merge(s.config,d.config)});
     render();toast('Backup restored');
   }catch(x){toast('That file is not a farm backup.')}
 });

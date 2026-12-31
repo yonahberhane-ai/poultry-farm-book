@@ -38,8 +38,8 @@ h2{font:800 19px var(--display);margin:22px 0 8px}
 .owe .wide{margin-top:6px}
 button.del.edit{color:var(--ink)}
 .alert{background:var(--bad);color:var(--bg);font-weight:700;border-radius:12px;padding:12px 14px;margin-bottom:8px}
-.pies{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;margin:8px 0}
-.pies svg{display:block;width:100%;max-width:140px;margin:0 auto 6px}
+.pies{margin:12px 0}
+.pies svg{display:block;width:100%;max-width:170px;margin:0 auto}
 .key{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--yolk)}
 .key.dark{background:#7a5a10}
 .up{color:#2f8f66}
@@ -294,16 +294,17 @@ function compare(){
   else{const n=period==='week'?7:1;pFrom=addDays(from,-n);pTo=addDays(to,-n)}
   let end=to;
   if(period!=='day'&&from<=now&&now<to){end=now;const same=addDays(pFrom,Math.round((dayOf(now)-dayOf(from))/864e5));if(same<pTo)pTo=same}
-  const count=(a,b)=>{const l=all().filter(e=>e.date>=a&&e.date<=b);return {c:sum(of(l,'eggs'),'collected'),v:sum(of(l,'sale'),'eggs')}};
-  const cur=count(from,end),old=count(pFrom,pTo);
-  const pie=(x,a,b)=>{
-    const t=x.c+x.v,f=t?x.c/t:0,an=2*Math.PI*f;
-    const shape=!t?'<circle cx="60" cy="60" r="55" fill="var(--line)"/>':`<circle cx="60" cy="60" r="55" fill="${f===1?'var(--yolk)':'#7a5a10'}"/>`+(f>0&&f<1?`<path d="M60 60V5A55 55 0 ${f>.5?1:0} 1 ${60+55*Math.sin(an)} ${60-55*Math.cos(an)}Z" fill="var(--yolk)"/>`:'');
-    return `<div><svg viewBox="0 0 120 120" role="img" aria-label="Collected ${x.c}, sold ${x.v}">${shape}</svg><strong>${a===b?short(a):short(a)+'<br>to '+short(b)}</strong><div class="sub">Collected ${fmt(x.c)}<br>Sold ${fmt(x.v)}</div></div>`};
-  const change=(label,a,b)=>{const p=b?(a-b)/b*100:null;
-    return `<div class="row"><span>${label}</span><b class="${p===null||!p?'':p<0?'bad':'up'}">${p===null?'No earlier figure':p===0?'No change':(p<0?'▼ ':'▲ ')+Math.abs(p).toFixed(1)+'%'}</b></div>`};
-  return `<div class="card"><strong>Compared with the ${period==='day'?'day':period} before</strong><p class="sub"><i class="key"></i> Collected &nbsp; <i class="key dark"></i> Sold</p>
-   <div class="pies">${pie(old,pFrom,pTo)}${pie(cur,from,end)}</div>${change('Eggs collected',cur.c,old.c)}${change('Eggs sold',cur.v,old.v)}</div>`;
+  // one pie for the list being viewed: the chosen period against the one before
+  const sold=kind==='sold',count=(a,b)=>sum(all().filter(e=>e.type===(sold?'sale':'eggs')&&e.date>=a&&e.date<=b),sold?'eggs':'collected');
+  const cur=count(from,end),old=count(pFrom,pTo),t=cur+old,f=t?cur/t:0,an=2*Math.PI*f;
+  const shape=!t?'<circle cx="60" cy="60" r="55" fill="var(--line)"/>':`<circle cx="60" cy="60" r="55" fill="${f===1?'var(--yolk)':'#7a5a10'}"/>`+(f>0&&f<1?`<path d="M60 60V5A55 55 0 ${f>.5?1:0} 1 ${60+55*Math.sin(an)} ${60-55*Math.cos(an)}Z" fill="var(--yolk)"/>`:'');
+  const span=(a,b)=>a===b?short(a):short(a)+' - '+short(b);
+  const line=(cls,a,b,n)=>`<div class="row"><span><i class="key ${cls}"></i> ${span(a,b)}</span><b>${fmt(n)}</b></div>`;
+  const p=old?(cur-old)/old*100:null;
+  return `<div class="card"><strong>Eggs ${sold?'sold':'collected'} compared with the ${period==='day'?'day':period} before</strong>
+   <div class="pies"><svg viewBox="0 0 120 120" role="img" aria-label="${fmt(cur)} now, ${fmt(old)} before">${shape}</svg></div>
+   ${line('',from,end,cur)}${line('dark',pFrom,pTo,old)}
+   <div class="row"><span>Change</span><b class="${!p?'':p<0?'bad':'up'}">${p===null?'No earlier figure':p===0?'No change':(p<0?'▼ Down ':'▲ Up ')+fmt(Math.abs(cur-old))+' eggs ('+Math.abs(p).toFixed(1)+'%)'}</b></div></div>`;
 }
 const rows=list=>list.length?list.map(e=>`<div class="row"><div><strong>${cat(e.type)[1]}</strong><div class="sub">${e.date} · ${esc(describe(e))}</div></div><div style="text-align:right">${e.amount?`<b class="${e.type==='sale'||e.type==='pay'?'good':''}">${money(e.amount)}</b><br>`:''}<button class="del edit" data-edit="${e.id}">Edit</button> <button class="del" data-del="${e.id}" data-date="${e.date}">Delete</button></div></div>`).join(''):'<p class="sub">Nothing recorded yet.</p>';
 

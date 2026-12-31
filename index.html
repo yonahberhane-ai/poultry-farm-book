@@ -40,6 +40,13 @@ button.del.edit{color:var(--ink)}
 .alert{background:var(--bad);color:var(--bg);font-weight:700;border-radius:12px;padding:12px 14px;margin-bottom:8px}
 .bars{display:block;width:100%;margin:10px 0 4px;fill:var(--ink);font-size:14px}
 .up{color:#2f8f66}
+.card.feed.green{background:#1f7a4d;color:#fff}
+.card.feed.amber{background:#ffd43b;color:#17261f}
+.card.feed.red{background:#b3261e;color:#fff}
+.feed.green .sub,.feed.red .sub,.feed.green button.ghost,.feed.red button.ghost{color:#fff}
+.feed.amber .sub,.feed.amber button.ghost{color:#17261f}
+.feed .row{border-color:#ffffff55}
+.feed.amber .row{border-color:#17261f33}
 .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0;text-align:center}
 .cal button{background:none;color:var(--ink);padding:10px 0;border-radius:0;font-weight:600}
@@ -285,15 +292,18 @@ function feed(){
 function feedCard(){
   const f=feed();
   if(f.left===undefined)return `<div class="card"><strong>Feed in store</strong><p class="sub">Record a feed purchase under Add, and the app will work out what is left.</p></div>`;
-  const low=f.days!==null&&f.days<7?'bad':'',line=(t,v,c='')=>`<div class="row"><span>${t}</span><b class="${c}">${v}</b></div>`;
-  return `<div class="card"><strong>Feed in store</strong><div class="big ${low}">${fmt(f.left)} kg</div>
+  const lv=f.noWeight?'':feedLevel(f.days),low='',line=(t,v,c='')=>`<div class="row"><span>${t}</span><b class="${c}">${v}</b></div>`;
+  return `<div class="card feed ${lv}"><strong>Feed in store</strong>${lv?`<p>${FEEDTEXT[lv]}</p>`:''}<div class="big">${fmt(f.left)} kg</div>
    ${line('Days of feed left',f.days??'-',low)}${f.days?line('Lasts until',short(addDays(today(),f.days)),low):''}
    ${line((f.counted?'Counted on ':'First purchase ')+short(f.start),f.counted?fmt(cfg.feedKg)+' kg':fmt(f.bought)+' kg bought')}${f.counted&&f.bought?line('Bought since',fmt(f.bought)+' kg'):''}
    ${line('Eaten since',fmt(f.eaten)+' kg')}${line('Eaten each day',fmt(f.daily)+' kg')}
    ${f.noWeight?'<p class="sub bad">Some feed was bought in bags. Enter the weight of one bag under Setup.</p>':''}
    ${f.counted?'<button type="button" class="wide ghost" id="nocount">Work it out from purchases instead</button>':''}</div>`;
 }
-const feedAlert=()=>{const f=feed();return f.days!==undefined&&f.days!==null&&f.days<7&&!f.noWeight?`<div class="alert" role="alert">${f.left?`Feed is running low. ${fmt(f.left)} kg left, enough for ${f.days} ${f.days===1?'day':'days'}.`:'Feed has run out according to your records. Buy feed or check the store.'}</div>`:''};
+// green above 10 days of feed, yellow from 10, red from 3
+const feedLevel=days=>days===null?'':days<=3?'red':days<=10?'amber':'green';
+const FEEDTEXT={green:'Feed is enough',amber:'Plan your next feed purchase',red:'Buy feed now'};
+const feedAlert=()=>{const f=feed();if(f.days===undefined||f.noWeight)return '';const lv=feedLevel(f.days);return lv==='red'||lv==='amber'?`<div class="card feed ${lv}" role="alert"><strong>${FEEDTEXT[lv]}</strong><br>${fmt(f.left)} kg left, ${f.days} ${f.days===1?'day':'days'}.</div>`:''};
 // pie charts: collected against sold, this period beside the one before
 function compare(){
   const [from,to]=range(),now=today();
@@ -323,7 +333,7 @@ const views={
     return `${feedAlert()}${history()}<h2>Sales for ${from===to?short(from):short(from)+' - '+short(to)}</h2><div class="card">${rows(chosen)}</div><div class="card"><div class="row"><span>Cash on hand</span><b>${money(cashOnHand())}</b></div><div class="row"><span>Credit owed to you</span><b>${money(sum(debtors(),'owed'))}</b></div><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(st,'amount'))}</b></div></div>${owing()}
    <button class="wide" data-go="sale">Record a sale</button>`}
-  return `${feedAlert()}${feedCard()}${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
+  return `${feedCard()}${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
    <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p>${groupRows(t)}</div>
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Broken eggs</span><b>${fmt(sum(of(all(),'eggs'),'broken'))}</b></div>

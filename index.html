@@ -265,24 +265,35 @@ function owing(){
 }
 const addDays=(iso,n)=>{const d=dayOf(iso);d.setDate(d.getDate()+n);return isoOf(d)};
 // feed: stock counted by the user, plus purchases, less the daily ration
-const RATION=[{from:'',r1:110,r2:100}];
+const RATION=[{from:'',r1:100,r2:100}];
 const rationOn=date=>(cfg.rations||RATION).filter(r=>r.from<=date).pop()||RATION[0];
 const kgOf=e=>e.qty*(e.unit==='kg'?1:e.unit==='quintal'?100:cfg.bag||0);
 const madeAt=id=>parseInt(id.slice(0,-5),36);
 function feed(){
-  const now=today(),r=rationOn(now),daily=r.r1+r.r2;
-  if(cfg.feedKg===undefined)return {daily};
-  let left=cfg.feedKg,noWeight=false;
-  for(const e of of(all(),'feed'))if(e.date<=now&&(e.date>cfg.feedDate||(e.date===cfg.feedDate&&madeAt(e.id)>cfg.feedAt))){left+=kgOf(e);if(e.unit==='bag'&&!cfg.bag)noWeight=true}
-  for(let d=addDays(cfg.feedDate,1);d<=now;d=addDays(d,1)){const x=rationOn(d);left=Math.max(0,left-x.r1-x.r2)}
-  return {daily,left,days:daily?Math.floor(left/daily):null,noWeight};
+  const now=today(),r=rationOn(now),daily=r.r1+r.r2,counted=cfg.feedKg!==undefined;
+  let buys=of(all(),'feed').filter(e=>e.date<=now);
+  if(counted)buys=buys.filter(e=>e.date>cfg.feedDate||(e.date===cfg.feedDate&&madeAt(e.id)>cfg.feedAt));
+  const start=counted?cfg.feedDate:buys.map(e=>e.date).sort()[0];
+  if(!start)return {daily};
+  let left=counted?cfg.feedKg:0,bought=0,eaten=0;
+  for(let d=start;d<=now;d=addDays(d,1)){
+    for(const e of buys)if(e.date===d){left+=kgOf(e);bought+=kgOf(e)}
+    if(d>start){const x=rationOn(d),n=Math.min(left,x.r1+x.r2);left-=n;eaten+=n}
+  }
+  return {daily,left,bought,eaten,start,counted,days:daily?Math.floor(left/daily):null,noWeight:!cfg.bag&&buys.some(e=>e.unit==='bag')};
 }
 function feedCard(){
-  const f=feed(),low=f.days!==undefined&&f.days!==null&&f.days<7;
-  return `<h2>Feed</h2><div class="card">${f.left===undefined?'<p class="sub">To see the feed left, enter the feed in store under Setup.</p>':`<div class="row"><span>Feed left</span><b class="${low?'bad':''}">${fmt(f.left)} kg</b></div><div class="row"><span>Days remaining</span><b class="${low?'bad':''}">${f.days??'-'}</b></div>`}
-  <div class="row"><span>Eaten each day</span><b>${fmt(f.daily)} kg</b></div>${f.noWeight?'<p class="sub bad">Enter the weight of one bag under Setup to count bags.</p>':''}</div>`;
+  const f=feed();
+  if(f.left===undefined)return `<div class="card"><strong>Feed in store</strong><p class="sub">Record a feed purchase under Add, and the app will work out what is left.</p></div>`;
+  const low=f.days!==null&&f.days<7?'bad':'',line=(t,v,c='')=>`<div class="row"><span>${t}</span><b class="${c}">${v}</b></div>`;
+  return `<div class="card"><strong>Feed in store</strong><div class="big ${low}">${fmt(f.left)} kg</div>
+   ${line('Days of feed left',f.days??'-',low)}${f.days?line('Lasts until',short(addDays(today(),f.days)),low):''}
+   ${line((f.counted?'Counted on ':'First purchase ')+short(f.start),f.counted?fmt(cfg.feedKg)+' kg':fmt(f.bought)+' kg bought')}${f.counted&&f.bought?line('Bought since',fmt(f.bought)+' kg'):''}
+   ${line('Eaten since',fmt(f.eaten)+' kg')}${line('Eaten each day',fmt(f.daily)+' kg')}
+   ${f.noWeight?'<p class="sub bad">Some feed was bought in bags. Enter the weight of one bag under Setup.</p>':''}
+   ${f.counted?'<button type="button" class="wide ghost" id="nocount">Work it out from purchases instead</button>':''}</div>`;
 }
-const feedAlert=()=>{const f=feed();return f.days!==undefined&&f.days!==null&&f.days<7?`<div class="alert" role="alert">Feed is running low. ${fmt(f.left)} kg left, enough for ${f.days} ${f.days===1?'day':'days'}.</div>`:''};
+const feedAlert=()=>{const f=feed();return f.days!==undefined&&f.days!==null&&f.days<7&&!f.noWeight?`<div class="alert" role="alert">${f.left?`Feed is running low. ${fmt(f.left)} kg left, enough for ${f.days} ${f.days===1?'day':'days'}.`:'Feed has run out according to your records. Buy feed or check the store.'}</div>`:''};
 // pie charts: collected against sold, this period beside the one before
 function compare(){
   const [from,to]=range(),now=today();
@@ -312,14 +323,14 @@ const views={
     return `${feedAlert()}${history()}<h2>Sales for ${from===to?short(from):short(from)+' - '+short(to)}</h2><div class="card">${rows(chosen)}</div><div class="card"><div class="row"><span>Cash on hand</span><b>${money(cashOnHand())}</b></div><div class="row"><span>Credit owed to you</span><b>${money(sum(debtors(),'owed'))}</b></div><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(st,'amount'))}</b></div></div>${owing()}
    <button class="wide" data-go="sale">Record a sale</button>`}
-  return `${feedAlert()}${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
+  return `${feedAlert()}${feedCard()}${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
    <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p>${groupRows(t)}</div>
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
    <div class="row"><span>Broken eggs</span><b>${fmt(sum(of(all(),'eggs'),'broken'))}</b></div>
    <div class="row"><span>Sold today</span><b class="good">${money(sum(of(t,'sale'),'amount'))}</b></div>
    <div class="row"><span>Owed for feed</span><b>${money(sum(creditors(),'owed'))}</b></div>
    <div class="row"><span>Spent today</span><b>${money(sum(t.filter(e=>COSTS.includes(e.type)),'amount'))}</b></div></div>
-   ${feedCard()}<div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
+   <div class="two"><button class="wide" data-go="eggs">Record eggs</button><button class="wide ghost" data-go="sale">Record a sale</button></div>
    <h2>Today's records</h2><div class="card">${rows(t)}</div>`;
  },
  add(){if(editing)return formFor(cat(pick));const list=pick==='feed'?suppliers():'';return `<div class="cats">${CATS.map(c=>`<button type="button" data-pick="${c[0]}" aria-pressed="${c[0]===pick}">${c[1]}</button>`).join('')}</div>${formFor(cat(pick))}${list}`},
@@ -417,6 +428,7 @@ document.addEventListener('click',async ev=>{
   if(d.day){picked=d.day;calOpen=false;return render()}
   if(d.edit)return startEdit(d.edit);
   if(b.id==='cancel')return go(editing.back);
+  if(b.id==='nocount'){try{commit(s=>{for(const k of ['feedKg','feedDate','feedAt'])delete s.config.main?.[k]});render()}catch(e){toast('Could not save.')}return}
   if(d.kind){kind=d.kind;paying='';return render()}
   if(d.spay){paysup=creditors()[d.spay].key;delete draft.supamt;return render()}
   if(d.spaid){

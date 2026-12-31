@@ -266,9 +266,10 @@ const views={
  today(){
   const d=today(),t=all().filter(e=>e.date===d),col=sum(of(t,'eggs'),'collected'),br=sum(of(t,'eggs'),'broken'),b=birdsNow();
   const rate=b>0?col/b*100:0;
-  if(kind==='sold'){const st=t.filter(e=>e.type==='sale'||e.type==='pay');return `${history()}<div class="card"><div class="row"><span>Cash on hand</span><b>${money(cashOnHand())}</b></div><div class="row"><span>Credit owed to you</span><b>${money(sum(debtors(),'owed'))}</b></div><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
-   <div class="row"><span>Sold today</span><b class="good">${money(sum(of(st,'sale'),'amount'))}</b></div></div>${owing()}
-   <button class="wide" data-go="sale">Record a sale</button><h2>Today's sales</h2><div class="card">${rows(st)}</div>`}
+  if(kind==='sold'){const st=t.filter(e=>e.type==='sale'),[from,to]=range(),chosen=all().filter(e=>(e.type==='sale'||e.type==='pay')&&e.date>=from&&e.date<=to).sort((a,b)=>b.date.localeCompare(a.date));
+    return `${history()}<h2>Sales for ${from===to?short(from):short(from)+' - '+short(to)}</h2><div class="card">${rows(chosen)}</div><div class="card"><div class="row"><span>Cash on hand</span><b>${money(cashOnHand())}</b></div><div class="row"><span>Credit owed to you</span><b>${money(sum(debtors(),'owed'))}</b></div><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
+   <div class="row"><span>Sold today</span><b class="good">${money(sum(st,'amount'))}</b></div></div>${owing()}
+   <button class="wide" data-go="sale">Record a sale</button>`}
   return `${history()}<div class="card"><p class="sub">Eggs collected today</p><div class="big">${fmt(col)}</div>
    <p class="sub">${fmt(rate.toFixed(1))}% of ${fmt(b)} birds laid. ${fmt(br)} broken.</p>${groupRows(t)}</div>
    <div class="card"><div class="row"><span>Good eggs in store</span><b>${fmt(stock())}</b></div>
